@@ -1,5 +1,7 @@
 "use client";
 
+import { useBackendData } from "@/lib/backend-data";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -16,7 +18,7 @@ import {
   IFood,
 } from "./icons";
 import { NotificationCenter } from "@/components/NotificationCenter";
-import { TASKS, getLocation, searchLocations, type CampusLocation } from "@/lib/campus";
+import { OPEN_TASKS, getLocation, searchLocations, type CampusLocation } from "@/lib/campus";
 import { useCurrentAccount } from "@/lib/use-current-account";
 import { useLiveOps } from "@/lib/live-ops";
 import { useSession } from "@/lib/auth";
@@ -514,15 +516,14 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
 /* ---------- 附近待接任务列表 ---------- */
 
 function FeaturedList({ cat, now }: { cat: string; now: Date | null }) {
+  const backendVersion = useBackendData();
   const list = useMemo(() => {
-    return TASKS.filter((t) => {
-      /* 首页只展示还没结束的单（已完成的单在「订单」里看） */
-      const state = orderStateOfTask(t, now);
-      if (state === "COMPLETED" || state === "CANCELED") return false;
+    return OPEN_TASKS.filter((t) => {
+      if (orderStateOfTask(t, now) !== "UNACCEPTED") return false;
       if (cat !== "全部" && !t.items.some((i) => i.category === cat)) return false;
       return true;
     }).sort((a, b) => b.reward - a.reward);
-  }, [cat, now]);
+  }, [backendVersion, cat, now]);
 
   /* 首页只做「预览」—— 固定显示前 6 条，其余去「接任务」看，
      避免首页被几百条委托拉得过长。 */
@@ -557,7 +558,7 @@ function FeaturedList({ cat, now }: { cat: string; now: Date | null }) {
 
 /* ---------- 单条任务 ---------- */
 
-function TaskRow({ task, state }: { task: (typeof TASKS)[number]; state: OrderState }) {
+function TaskRow({ task, state }: { task: (typeof OPEN_TASKS)[number]; state: OrderState }) {
   const from = getLocation(task.pickupId);
   const to = getLocation(task.deliveryId);
   const itemNames = task.items.map((i) => i.name).join("、");

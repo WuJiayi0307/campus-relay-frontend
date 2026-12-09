@@ -287,7 +287,7 @@ export function AuthShell({ mode }: { mode: "login" | "register" }) {
                   label="学号"
                   value={studentNo}
                   onChange={(v) => {
-                    setStudentNo(v.replace(/\D/g, "").slice(0, 10));
+                    setStudentNo(isLogin ? v.slice(0, 64) : v.replace(/\D/g, "").slice(0, 10));
                     if (status.kind !== "idle") setStatus({ kind: "idle" });
                   }}
                   placeholder="10 位学号，如 2024201578"
@@ -295,8 +295,8 @@ export function AuthShell({ mode }: { mode: "login" | "register" }) {
                   onFocus={() => setFocused("id")}
                   onBlur={() => setFocused(null)}
                   autoComplete="username"
-                  inputMode="numeric"
-                  maxLength={10}
+                  inputMode={isLogin ? "text" : "numeric"}
+                  maxLength={isLogin ? 64 : 10}
                 />
 
                 {!isLogin && (

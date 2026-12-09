@@ -18,7 +18,7 @@ const subscribe = require("../../utils/subscribe");
 const config = require("../../utils/config");
 const { maskContact, copyContact } = require("../../utils/contact-mask");
 const { onPrivacyAgreed, onPrivacyRejected } = require("../../utils/privacy-gate");
-const { applyNav } = require("../../utils/page-mixin");
+const { applyNav, refreshData } = require("../../utils/page-mixin");
 /* 接单是否已完成（双方都确认） */
 function acceptanceDone(acc) {
     return !!(acc && acc.acceptorConfirmedAt && acc.publisherConfirmedAt);
@@ -115,7 +115,9 @@ Page({
         applyNav(this);
         this.refresh();
     },
-    refresh() {
+    async refresh() {
+        if (!this.data.taskId) return;
+        await refreshData(this.data.taskId);
         const task = store.getTask(this.data.taskId);
         if (!task) {
             this.setData({ task: null });
@@ -125,20 +127,11 @@ Page({
         const me = users.currentUser();
         const d = view.decorateTask(task, acc);
         const now = Date.now();
-        const activeAcc = view.hasActiveAcceptance(acc) ? acc : null;
+        const activeAcc = acc && acc.id === task.activeAcceptanceId && view.hasActiveAcceptance(acc) ? acc : null;
         const isPublisher = !!(me && task.publisherId === me.id);
         const isAcceptor = !!(me && activeAcc && activeAcc.acceptorId === me.id);
         const passed = view.isPastDeadline(task, now);
-        /*
-         * 接单人主动退出（AGENT_WITHDRAW）后这一单会回到待接单，
-         * 不能把整张订单当成已结束；只有再次超过截止时间才算结束。
-         */
-        const ended = !!((acc && acc.endType && acc.endType !== "AGENT_WITHDRAW") ||
-            acceptanceDone(acc) ||
-            task.status === "COMPLETED" ||
-            task.status === "CANCELED" ||
-            task.status === "EXPIRED" ||
-            (passed && (!acc || acc.endType === "AGENT_WITHDRAW")));
+        const ended = ["COMPLETED", "CANCELED", "TIMEOUT_INCOMPLETE", "TIMEOUT_UNACCEPTED"].includes(d.state);
         const pickedUp = !!(acc && acc.pickedUpAt);
         const acceptorConfirmed = !!(acc && acc.acceptorConfirmedAt);
         const publisherConfirmed = !!(acc && acc.publisherConfirmedAt);
@@ -148,13 +141,14 @@ Page({
         const tooLate = !!(closeAt && now >= closeAt);
         const canAccept = view.canAcceptTask(task, acc) &&
             (!me || me.id !== task.publisherId);
-        const canPickupUpload = isAcceptor && !ended && !pickedUp && !tooEarly && !tooLate;
-        const canDeliveryUpload = isAcceptor && !ended && pickedUp && !acceptorConfirmed;
-        const canConfirmDelivery = isAcceptor && !ended && pickedUp && !acceptorConfirmed;
-        const canAcceptorWithdraw = isAcceptor && !ended && !pickedUp;
-        const canPublisherRelease = isPublisher && !!acc && !ended && !pickedUp;
-        const canPublisherCancel = isPublisher && !!acc && !ended && !pickedUp;
-        const waitingReceipt = isPublisher && !!acc && !ended && acceptorConfirmed && !publisherConfirmed;
+        const canPickupUpload = isAcceptor && task.status === "ACCEPTED" && !pickedUp && !tooEarly && !tooLate;
+        const canDeliveryUpload = isAcceptor && task.status === "PICKED_UP" && pickedUp && !acceptorConfirmed;
+        const canConfirmDelivery = canDeliveryUpload && acc.hasDeliveryEvidence;
+        const beforePickup = !!activeAcc && task.status === "ACCEPTED" && !passed && !pickedUp;
+        const canAcceptorWithdraw = isAcceptor && beforePickup;
+        const canPublisherRelease = isPublisher && beforePickup;
+        const canPublisherCancel = canPublisherRelease;
+        const waitingReceipt = isPublisher && !!activeAcc && task.status === "CONFIRMING" && acceptorConfirmed && !publisherConfirmed;
         const canPublisherConfirm = waitingReceipt;
         const pickupHint = isAcceptor && !pickedUp && !ended
             ? tooEarly
@@ -273,7 +267,7 @@ Page({
             peerName = peerProfile.name;
             contactRequest = ops.contactRequestOf(task.id, me.id, peerId);
             if (contactRequest && contactRequest.status === "APPROVED") {
-                peerContactRaw = users.contactOf(peerId);
+                peerContactRaw = users.contactOf(peerId, task.id);
                 peerContact = maskContact(peerContactRaw);
             }
         }
@@ -364,7 +358,7 @@ Page({
         });
     },
     /* ---------- 操作 ---------- */
-    onAccept() {
+    async onAccept() {
         const me = this.data.me;
         if (!me) {
             wx.navigateTo({ url: "/pages/login/login" });
@@ -374,7 +368,7 @@ Page({
             wx.showToast({ title: "这一单当前不可接单", icon: "none" });
             return;
         }
-        const res = store.acceptTask(this.data.taskId, me.id, users.allProfiles());
+        const res = await store.acceptTask(this.data.taskId, me.id, users.allProfiles());
         if (!res.ok) {
             wx.showToast({ title: res.error, icon: "none" });
             return;
@@ -384,7 +378,7 @@ Page({
         subscribe.requestSubscribe(subscribe.SUBSCRIBE_PRESETS.accept);
         this.refresh();
     },
-    onRelease() {
+    async onRelease() {
         const me = this.data.me;
         if (!me)
             return;
@@ -392,7 +386,7 @@ Page({
             wx.showToast({ title: "当前阶段不能取消接单", icon: "none" });
             return;
         }
-        const res = store.releaseAcceptor(this.data.taskId, me.id, users.allProfiles());
+        const res = await store.releaseAcceptor(this.data.taskId, me.id, users.allProfiles());
         if (!res.ok) {
             wx.showToast({ title: res.error, icon: "none" });
             return;
@@ -412,10 +406,10 @@ Page({
             title: "退出接单",
             content: "退出后这一单将重新放回待接单状态，你的信誉分会 −5。确定退出吗？",
             confirmColor: "#ae112a",
-            success: (r) => {
+            success: async (r) => {
                 if (!r.confirm)
                     return;
-                const res = store.withdrawAcceptance(this.data.taskId, me.id, users.allProfiles());
+                const res = await store.withdrawAcceptance(this.data.taskId, me.id, users.allProfiles());
                 if (!res.ok) {
                     wx.showToast({ title: res.error, icon: "none" });
                     return;
@@ -437,10 +431,10 @@ Page({
             title: "取消委托",
             content: "取消后信誉分会 −5，接单人的接单也会结束。确定取消吗？",
             confirmColor: "#ae112a",
-            success: (r) => {
+            success: async (r) => {
                 if (!r.confirm)
                     return;
-                const res = store.cancelTask(this.data.taskId, me.id, users.allProfiles());
+                const res = await store.cancelTask(this.data.taskId, me.id, users.allProfiles());
                 if (!res.ok) {
                     wx.showToast({ title: res.error, icon: "none" });
                     return;
@@ -506,14 +500,14 @@ Page({
             return;
         }
         this.setData({ showEvidencePicker: false, uploading: true });
-        media
+        return media
             .pickAndUpload("evidence", 1)
-            .then((files) => {
+            .then(async (files) => {
             if (!files.length) {
                 this.setData({ uploading: false });
                 return;
             }
-            const res = store.uploadEvidence(this.data.taskId, stage, files[0], users.allProfiles());
+            const res = await store.uploadEvidence(this.data.taskId, stage, files[0], users.allProfiles());
             this.setData({ uploading: false });
             if (!res.ok) {
                 wx.showToast({ title: res.error, icon: "none" });
@@ -529,7 +523,7 @@ Page({
         });
     },
     /* ---------- 确认 ---------- */
-    onConfirm(e) {
+    async onConfirm(e) {
         const by = e.currentTarget.dataset.by;
         if (by === "acceptor" && !this.data.canConfirmDelivery) {
             wx.showToast({ title: "请先确认取物，再确认送达", icon: "none" });
@@ -539,7 +533,7 @@ Page({
             wx.showToast({ title: "当前不在等待收货状态", icon: "none" });
             return;
         }
-        const res = store.confirmDelivery(this.data.taskId, by, users.allProfiles());
+        const res = await store.confirmDelivery(this.data.taskId, by, users.allProfiles());
         if (!res.ok) {
             wx.showToast({ title: res.error, icon: "none" });
             return;
@@ -561,11 +555,11 @@ Page({
     onReviewContent(e) {
         this.setData({ reviewContent: e.detail.value });
     },
-    onSubmitReview() {
+    async onSubmitReview() {
         const me = this.data.me;
         if (!me)
             return;
-        const res = ops.submitReview({
+        const res = await ops.submitReview({
             taskId: this.data.taskId,
             reviewerId: me.id,
             rating: this.data.rating,
@@ -580,7 +574,7 @@ Page({
         this.refresh();
     },
     /* ---------- 联系方式 ---------- */
-    onRequestContact() {
+    async onRequestContact() {
         const me = this.data.me;
         if (!me) {
             wx.navigateTo({ url: "/pages/login/login" });
@@ -591,7 +585,7 @@ Page({
         if (!acc)
             return;
         const peerId = me.id === task.publisherId ? acc.acceptorId : task.publisherId;
-        const res = ops.requestContact(this.data.taskId, me.id, peerId, "", users.allProfiles());
+        const res = await ops.requestContact(this.data.taskId, me.id, peerId, "", users.allProfiles());
         if (!res.ok) {
             wx.showToast({ title: res.error, icon: "none" });
             return;
@@ -601,13 +595,13 @@ Page({
         this.refresh();
     },
     /** 处理收到的联系方式申请（同意 / 拒绝） */
-    onResolveInbox(e) {
+    async onResolveInbox(e) {
         const me = this.data.me;
         const id = e.currentTarget.dataset.id;
         const status = e.currentTarget.dataset.status;
         if (!me || !id)
             return;
-        const res = ops.resolveContactRequest(id, status, me.id, users.allProfiles());
+        const res = await ops.resolveContactRequest(id, status, me.id, users.allProfiles());
         if (!res.ok) {
             wx.showToast({ title: res.error, icon: "none" });
             return;
@@ -618,13 +612,13 @@ Page({
         });
         this.refresh();
     },
-    onResolveContact(e) {
+    async onResolveContact(e) {
         const me = this.data.me;
         const status = e.currentTarget.dataset.status;
         const req = this.data.contactRequest;
         if (!req || !me)
             return;
-        const res = ops.resolveContactRequest(req.id, status, me.id, users.allProfiles());
+        const res = await ops.resolveContactRequest(req.id, status, me.id, users.allProfiles());
         if (!res.ok) {
             wx.showToast({ title: res.error, icon: "none" });
             return;
@@ -651,7 +645,10 @@ Page({
     },
     /* ---------- 申诉 ---------- */
     onGoAppeal() {
-        wx.navigateTo({ url: "/pages/appeal/appeal?taskId=" + this.data.taskId });
+        const me = users.currentUser();
+        const taskId = this.data.taskId;
+        const participated = me && (this.data.isPublisher || ops.acceptedOf(me.id).some((a) => a.taskId === taskId));
+        wx.navigateTo({ url: "/pages/appeal/appeal" + (participated ? "?taskId=" + taskId : "") });
     },
     onPrivacyAgree() {
         onPrivacyAgreed(this);

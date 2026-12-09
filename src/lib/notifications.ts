@@ -13,6 +13,8 @@
  * 对外暴露的接口签名保持不变。
  */
 
+import { readBackendState, refreshClient, useBackendData } from "./backend-data";
+import { api, errorText } from "./backend-api";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
 /* ---------- 键名 ---------- */
@@ -267,13 +269,25 @@ export function pushNotification(
 }
 
 /** 把某条（或全部）通知标记为已读 */
+async function markServerRead(path: string) {
+  try {
+    await api(path, { body: {}, write: true });
+    await refreshClient();
+  } catch (error) { window.alert(errorText(error)); }
+}
+
 export function markRead(id: string): void {
+  if (id.startsWith("server-")) {
+    void markServerRead("/me/notifications/" + id.slice(7) + "/read");
+    return;
+  }
   const list = readAll();
   const next = list.map((n) => (n.id === id ? { ...n, read: true } : n));
   writeAll(next);
 }
 
 export function markAllRead(userId: string): void {
+  if (readBackendState().account?.student_id === userId) void markServerRead("/me/notifications/read-all");
   const list = readAll();
   const next = list.map((n) => (n.userId === userId ? { ...n, read: true } : n));
   writeAll(next);
@@ -463,14 +477,18 @@ export function useNotifySettings() {
 }
 
 export function useNotifications(userId: string | null | undefined) {
-  const all = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const local = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  useBackendData();
+  const remote: AppNotification[] = readBackendState().notifications;
+  const { settings } = useNotifySettings();
 
   const mine = useMemo(
     () =>
       userId
-        ? all.filter((n) => n.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        ? [...remote.filter((n) => settings[categoryOf(n.kind)]), ...local]
+            .filter((n) => n.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         : [],
-    [all, userId],
+    [local, remote, settings, userId],
   );
 
   const unreadCount = useMemo(() => mine.filter((n) => !n.read).length, [mine]);

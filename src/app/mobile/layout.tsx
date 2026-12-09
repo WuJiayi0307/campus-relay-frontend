@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import "./mobile.css";
 import { MobileChrome } from "./chrome";
 
@@ -19,5 +20,5 @@ export const viewport: Viewport = {
 };
 
 export default function MobileLayout({ children }: { children: React.ReactNode }) {
-  return <MobileChrome>{children}</MobileChrome>;
+  return <Suspense fallback={children}><MobileChrome>{children}</MobileChrome></Suspense>;
 }

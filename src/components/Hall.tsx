@@ -1,5 +1,7 @@
 "use client";
 
+import { useBackendData } from "@/lib/backend-data";
+
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { CampusMap } from "@/components/CampusMap";
@@ -19,6 +21,7 @@ import { zoneColor } from "@/lib/map-colors";
 const FILTERS = ["全部", "书籍", "快递", "学习资料", "文具", "日用品", "食物外卖"];
 
 export function Hall() {
+  const backendVersion = useBackendData();
   const [cat, setCat] = useState("全部");
   const [zone, setZone] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
@@ -35,7 +38,7 @@ export function Hall() {
       if (cat !== "全部" && !t.items.some((i) => i.category === cat)) return false;
       return true;
     }).sort((a, b) => b.reward - a.reward);
-  }, [cat, zone, minReward, stateFilter, now]);
+  }, [backendVersion, cat, zone, minReward, stateFilter, now]);
 
   const activeZone = hover ?? zone;
 

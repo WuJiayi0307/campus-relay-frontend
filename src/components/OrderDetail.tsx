@@ -1,5 +1,7 @@
 "use client";
 
+import { useTaskData } from "@/lib/backend-data";
+
 import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
@@ -50,7 +52,8 @@ function stepOf(a: (typeof ACCEPTANCES)[number]): number {
   return 0;
 }
 
-export function OrderDetail({ task }: { task: RelayTask }) {
+export function OrderDetail({ task: initialTask }: { task: RelayTask }) {
+  const task = useTaskData(initialTask);
   const { user } = useSession();
   const account = useCurrentAccount();
   const { currentAcceptanceOf, topUpOf, effectiveEndTypeOf, reviewOf } = useLiveOps();
@@ -74,7 +77,7 @@ export function OrderDetail({ task }: { task: RelayTask }) {
   /* 有效结束类型 —— 合并数据库快照与系统判定出的超时结论 */
   const endType = acc ? effectiveEndTypeOf(task.id, acc.endType ?? "") : "";
   /* 已经结束的接单（完成 / 撤回 / 超时）不再锁定这一单 */
-  const activeAcc = endType ? null : acc;
+  const activeAcc = acc && !endType && acc.id === task.activeAcceptanceId ? acc : null;
   const realStep = acc ? stepOf(acc as (typeof ACCEPTANCES)[number]) : 0;
   const publisher = getStudent(task.publisherId);
   const review = reviewOf(task.id);
@@ -85,6 +88,7 @@ export function OrderDetail({ task }: { task: RelayTask }) {
   const totalReward = task.reward + (topUp?.total ?? 0);
   const isPublisher = !!myId && myId === task.publisherId;
   const isAcceptor = !!myId && !!activeAcc && activeAcc.acceptorId === myId;
+  const participated = isPublisher || ACCEPTANCES.some((a) => a.taskId === task.id && a.acceptorId === myId);
 
   /* 是否已过截止时间 */
   const expired = isPastDeadline(task, now);
@@ -94,14 +98,13 @@ export function OrderDetail({ task }: { task: RelayTask }) {
     !expired &&
     !isPublisher &&
     task.status === "OPEN" &&
-    !task.acceptanceId &&
-    !task.acceptorId;
+    !task.activeAcceptanceId;
 
   /* 订单展示状态（叠加超时判定） */
   const state = orderStateOf(task, {
-    accepted: !!acc && !endType,
+    accepted: !!task.activeAcceptanceId || (!!acc && !endType),
     endedType: endType,
-    pickedUp: !!acc?.pickedUpAt,
+    pickedUp: !!acc?.pickedUpAt || task.status === "PICKED_UP" || task.status === "CONFIRMING",
     now,
   });
 
@@ -118,7 +121,7 @@ export function OrderDetail({ task }: { task: RelayTask }) {
     !!nowTick &&
     !!pickupCloseAt &&
     nowTick.getTime() >= pickupCloseAt.getTime();
-  const canPickup = !!nowTick && !pickedUp && !tooEarly && !tooLate;
+  const canPickup = isAcceptor && task.status === "ACCEPTED" && !!nowTick && !pickedUp && !tooEarly && !tooLate;
   const pickupHint = pickedUp
     ? ""
     : tooEarly
@@ -128,17 +131,18 @@ export function OrderDetail({ task }: { task: RelayTask }) {
         : "";
   const acceptorConfirmed = !!acc?.acceptorConfirmedAt;
   const publisherConfirmed = !!acc?.publisherConfirmedAt;
-  const canDeliver = pickedUp && !acceptorConfirmed;
-  const canAcceptorConfirm = isAcceptor && !endType && pickedUp && !acceptorConfirmed;
-  const canAcceptorWithdraw = isAcceptor && !endType && !pickedUp;
-  const canPublisherRelease = isPublisher && !!acc && !endType && !pickedUp;
-  const canPublisherCancel = isPublisher && !!acc && !endType && !pickedUp;
+  const beforePickup = !!activeAcc && task.status === "ACCEPTED" && !expired && !pickedUp;
+  const canDeliver = isAcceptor && task.status === "PICKED_UP" && pickedUp && !acceptorConfirmed;
+  const canAcceptorConfirm = canDeliver && !!activeAcc?.hasDeliveryEvidence;
+  const canAcceptorWithdraw = isAcceptor && beforePickup;
+  const canPublisherRelease = isPublisher && beforePickup;
+  const canPublisherCancel = canPublisherRelease;
   const canPublisherConfirm =
-    isPublisher && !!acc && !endType && acceptorConfirmed && !publisherConfirmed;
+    isPublisher && !!activeAcc && task.status === "CONFIRMING" && acceptorConfirmed && !publisherConfirmed;
 
   /* ---------- 操作 ---------- */
 
-  const onAccept = () => {
+  const onAccept = async () => {
     if (!user || !myId) {
       setNotice({ kind: "err", text: "请先登录后再接单" });
       return;
@@ -151,7 +155,7 @@ export function OrderDetail({ task }: { task: RelayTask }) {
       setNotice({ kind: "err", text: "这一单当前不可接单" });
       return;
     }
-    const res = acceptTask(task.id, myId);
+    const res = await acceptTask(task.id, myId);
     if (res.ok) {
       setNotice({ kind: "ok", text: "接单成功，这一单已经锁定给你" });
     } else {
@@ -160,12 +164,12 @@ export function OrderDetail({ task }: { task: RelayTask }) {
   };
 
   /* 发布人取消接单人的接单 —— 释放成未接单 */
-  const onRelease = () => {
+  const onRelease = async () => {
     if (!myId) {
       setNotice({ kind: "err", text: "请先登录" });
       return;
     }
-    const res = releaseAcceptor(task.id, myId);
+    const res = await releaseAcceptor(task.id, myId);
     setNotice(
       res.ok
         ? { kind: "ok", text: "已取消该接单人的接单，这一单重新变成未接单状态" }
@@ -174,12 +178,12 @@ export function OrderDetail({ task }: { task: RelayTask }) {
   };
 
   /* 接单人主动退出接单 */
-  const onWithdraw = () => {
+  const onWithdraw = async () => {
     if (!myId) {
       setNotice({ kind: "err", text: "请先登录" });
       return;
     }
-    const res = withdrawAcceptance(task.id, myId);
+    const res = await withdrawAcceptance(task.id, myId);
     setNotice(
       res.ok
         ? { kind: "ok", text: "已退出接单，这一单重新变成未接单状态，信誉分 −5" }
@@ -188,12 +192,12 @@ export function OrderDetail({ task }: { task: RelayTask }) {
   };
 
   /* 发布人取消委托（接单后取消） */
-  const onCancelTask = () => {
+  const onCancelTask = async () => {
     if (!myId) {
       setNotice({ kind: "err", text: "请先登录" });
       return;
     }
-    const res = cancelTask(task.id, myId);
+    const res = await cancelTask(task.id, myId);
     setNotice(
       res.ok
         ? { kind: "ok", text: "已取消该委托，接单结束，信誉分 −5" }
@@ -202,7 +206,7 @@ export function OrderDetail({ task }: { task: RelayTask }) {
   };
 
   /* 上传凭证（真实图片） */
-  const onEvidence = (stage: "PICKUP" | "DELIVERY", photo?: { dataUrl: string; name: string }) => {
+  const onEvidence = async (stage: "PICKUP" | "DELIVERY", photo?: { dataUrl: string; name: string }) => {
     /* 时间窗校验：未到可取时间 / 已过截止时间不能确认取物；未取物不能确认送达 */
     if (stage === "PICKUP" && !canPickup) {
       setNotice({ kind: "err", text: pickupHint || "现在还不能确认取物" });
@@ -212,7 +216,7 @@ export function OrderDetail({ task }: { task: RelayTask }) {
       setNotice({ kind: "err", text: "请先确认取物，再上传送达凭证" });
       return;
     }
-    const res = uploadEvidence(task.id, stage, photo);
+    const res = await uploadEvidence(task.id, stage, photo);
     setNotice(
       res.ok
         ? { kind: "ok", text: stage === "PICKUP" ? "取物凭证已上传" : "送达凭证已上传" }
@@ -222,18 +226,18 @@ export function OrderDetail({ task }: { task: RelayTask }) {
   };
 
   /* 接单人确认送达 */
-  const onConfirm = () => {
+  const onConfirm = async () => {
     if (!canAcceptorConfirm) {
       setNotice({ kind: "err", text: "请先确认取物，再确认送达" });
       return;
     }
-    const res = confirmDelivery(task.id, "acceptor");
+    const res = await confirmDelivery(task.id, "acceptor");
     setNotice(res.ok ? { kind: "ok", text: "已确认送达，等待发布人确认收款" } : { kind: "err", text: res.error });
   };
 
   /* 发布人确认收到（收款确认） */
-  const onConfirmReceived = () => {
-    const res = confirmDelivery(task.id, "publisher");
+  const onConfirmReceived = async () => {
+    const res = await confirmDelivery(task.id, "publisher");
     setNotice(
       res.ok
         ? { kind: "ok", text: "已确认收到，接单人的累计接单报酬与信誉分已更新" }
@@ -678,7 +682,7 @@ export function OrderDetail({ task }: { task: RelayTask }) {
                     </p>
                   )}
                 </>
-              ) : isPublisher && !acc ? (
+              ) : isPublisher && state === "UNACCEPTED" ? (
                 <>
                   <div className="font-display text-[15px]">等待接单人</div>
                   <p className="mt-1.5 font-sans text-[12px] leading-relaxed text-ink-3">
@@ -734,11 +738,11 @@ export function OrderDetail({ task }: { task: RelayTask }) {
                     </p>
                   )}
                 </>
-              ) : activeAcc?.acceptorId === myId ? (
+              ) : isAcceptor ? (
                 <>
                   <div className="font-display text-[15px]">履约操作</div>
                   <p className="mt-1.5 font-sans text-[12px] leading-relaxed text-ink-3">
-                    接单人 {activeAcc.acceptorId} · {endType ? END_TYPE_LABEL[endType] : "进行中"}
+                    接单人 {activeAcc?.acceptorId} · {endType ? END_TYPE_LABEL[endType] : "进行中"}
                   </p>
 
                   <div className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -849,7 +853,7 @@ export function OrderDetail({ task }: { task: RelayTask }) {
                 {acc ? "查看凭证与收益记录" : "查看详情"}
               </Link>
               <Link
-                href="/my-relay/appeal"
+                href={participated ? `/my-relay/appeal?taskId=${task.id}` : "/my-relay/appeal"}
                 className="flex min-h-[46px] items-center justify-center border border-ink/25 px-4 py-3 font-sans text-[13px] text-ink-3 transition-colors hover:border-brick hover:text-brick"
               >
                 申诉 / 记录
@@ -857,7 +861,7 @@ export function OrderDetail({ task }: { task: RelayTask }) {
             </div>
 
             {/* 发起申诉 —— 登录后即可提交，管理员与普通用户都可以 */}
-            {user && myId && (
+            {user && myId && participated && (
               <AppealComposer
                 userId={myId}
                 taskId={task.id}

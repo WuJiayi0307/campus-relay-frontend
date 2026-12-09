@@ -18,7 +18,7 @@ const subscribe = require("../../utils/subscribe");
 const modes = require("../../utils/service-modes");
 const { LOCATIONS, searchLocations } = require("../../utils/map-locations");
 const { onPrivacyAgreed, onPrivacyRejected } = require("../../utils/privacy-gate");
-const { applyNav } = require("../../utils/page-mixin");
+const { applyNav, refreshData } = require("../../utils/page-mixin");
 /** 轮盘分钟步长（与 Web 端 MobileTimeWheel 一致） */
 const MINUTE_STEP = 5;
 Page({
@@ -94,7 +94,8 @@ Page({
         prefilledFromHome: false,
         code: "",
     },
-    onLoad(query) {
+    async onLoad(query) {
+        await refreshData();
         applyNav(this);
         const user = users.currentUser();
         /* 首页点击发布时额外存了一份预填数据 —— URL 参数在
@@ -574,7 +575,8 @@ Page({
         this.setData({ items: items });
     },
     /* ---------- 提交 ---------- */
-    onSubmit() {
+    async onSubmit() {
+        if (this.data.submitting) return;
         const user = users.currentUser();
         if (!user) {
             wx.navigateTo({ url: "/pages/login/login" });
@@ -589,7 +591,8 @@ Page({
             return;
         }
         this.setData({ submitting: true });
-        const task = store.createTask({
+        try {
+            const task = await store.createTask({
             title: this.data.title.trim(),
             category: this.data.items.length ? this.data.items[0].category : this.data.cfg.defaultCategory,
             reward: this.data.reward,
@@ -597,18 +600,26 @@ Page({
             pickupDetail: this.data.pickupDetail,
             deliveryId: this.data.deliveryId,
             deliveryDetail: this.data.deliveryDetail,
+            availableFrom: this.data.startAt,
             deadline: this.data.deadline,
             items: this.data.items.map((i) => ({
                 name: i.name || this.data.cfg.defaultCategory,
                 category: i.category || this.data.cfg.defaultCategory,
                 tags: i.tags || [],
                 desc: i.desc || "",
+                photos: i.photos || [],
             })),
             tags: this.data.items.length ? (this.data.items[0].tags || []) : [],
             publisherId: user.id,
         });
         subscribe.requestSubscribe(subscribe.SUBSCRIBE_PRESETS.publish);
-        this.setData({ submitting: false, submitted: true, code: store.codeOf(task.id) });
+        this.setData({ submitted: true, code: store.codeOf(task.id) });
+        if (task.attachmentFailed) wx.showToast({ title: "委托已发布，部分图片上传失败", icon: "none" });
+        } catch (error) {
+            wx.showToast({ title: error.message || "发布失败", icon: "none" });
+        } finally {
+            this.setData({ submitting: false });
+        }
     },
     onPublishAgain() {
         this.setData({

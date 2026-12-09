@@ -58,7 +58,16 @@ const navMixin = {
         applyNav(this);
     },
 };
+async function refreshData(taskId) {
+    try {
+        return await require("./store").refresh(taskId);
+    } catch (error) {
+        wx.showToast({ title: error.message || "无法连接后端服务", icon: "none" });
+    }
+}
+
 module.exports = {
+    refreshData,
     applyNav,
     syncTabBar,
     navMixin,

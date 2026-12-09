@@ -11,7 +11,7 @@ const users = require("../../utils/users");
 const storage = require("../../utils/storage");
 const policy = require("../../utils/policy");
 const accountClose = require("../../utils/account-close");
-const { applyNav } = require("../../utils/page-mixin");
+const { applyNav, refreshData } = require("../../utils/page-mixin");
 Page({
     data: {
         /* 导航栏尺寸（状态栏 / 胶囊按钮） */
@@ -31,7 +31,8 @@ Page({
         canClose: false,
         closeBlockers: [],
     },
-    onShow() {
+    async onShow() {
+        await refreshData();
         applyNav(this);
         const user = users.currentUser();
         const closeState = accountClose.checkCloseAccount(user ? user.id : null);
@@ -49,11 +50,11 @@ Page({
     onContactInput(e) {
         this.setData({ contact: e.detail.value });
     },
-    onSaveContact() {
+    async onSaveContact() {
         const user = this.data.user;
         if (!user)
             return;
-        const res = users.updateContact(user.id, this.data.contact);
+        const res = await users.updateContact(user.id, this.data.contact);
         if (!res.ok) {
             wx.showToast({ title: res.error, icon: "none" });
             return;
@@ -117,10 +118,10 @@ Page({
             content: "注销后将立即清除本机保存的账号资料、联系方式与登录态，评价内容、联系方式申请留言与申诉补充说明也会一并删除，且不可恢复。\n\n已完成的历史委托与信誉记录将按隐私指引的保存期限保留，注销满 6 个月后由服务端删除或匿名化。",
             confirmText: "确认注销",
             confirmColor: "#ae112a",
-            success: (r) => {
+            success: async (r) => {
                 if (!r.confirm)
                     return;
-                const res = accountClose.closeAccount(user.id);
+                const res = await accountClose.closeAccount(user.id);
                 if (!res.ok) {
                     wx.showToast({ title: res.error, icon: "none" });
                     return;

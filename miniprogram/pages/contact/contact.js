@@ -12,7 +12,7 @@ const users = require("../../utils/users");
 const store = require("../../utils/store");
 const ops = require("../../utils/store-ops");
 const { maskContact, copyContact } = require("../../utils/contact-mask");
-const { applyNav } = require("../../utils/page-mixin");
+const { applyNav, refreshData } = require("../../utils/page-mixin");
 Page({
     data: {
         /* 导航栏尺寸（状态栏 / 胶囊按钮） */
@@ -28,7 +28,8 @@ Page({
         /* 与我有关且已获同意的委托 */
         unlocked: [],
     },
-    onShow() {
+    async onShow() {
+        await refreshData();
         applyNav(this);
         const user = users.currentUser();
         if (!user) {
@@ -52,7 +53,7 @@ Page({
             const bothApproved = approved && peerReq && peerReq.status === "APPROVED";
             if (approved) {
                 const profile = users.publicProfile(peerId);
-                const raw = users.contactOf(peerId);
+                const raw = users.contactOf(peerId, t.id);
                 unlocked.push({
                     taskId: t.id,
                     title: t.title,

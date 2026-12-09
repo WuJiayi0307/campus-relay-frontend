@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
   useNotifications,
-  useCreditWatch,
   useNotifySettings,
   markRead,
   markAllRead,
@@ -17,7 +16,6 @@ import {
 } from "@/lib/notifications";
 import { getTask } from "@/lib/campus";
 import { useCurrentAccount } from "@/lib/use-current-account";
-import { useLiveOps } from "@/lib/live-ops";
 
 /* ============================================================
    通知中心 —— 铃铛 / 角标 / 可滚动弹窗
@@ -73,20 +71,6 @@ export function NotificationBell({
 }) {
   const account = useCurrentAccount();
   const { unreadCount } = useNotifications(account?.studentId);
-  const { scoreOf } = useLiveOps();
-
-  /* 信誉分变动侦测 —— 管理员在另一个标签页加减分时也能收到提醒 */
-  const scores = useMemo(() => {
-    const sid = account?.studentId;
-    if (!sid) return {};
-    return { [sid]: scoreOf(sid) };
-  }, [account?.studentId, scoreOf]);
-  const names = useMemo(() => {
-    const sid = account?.studentId;
-    if (!sid) return {};
-    return { [sid]: account?.name ?? sid };
-  }, [account?.studentId, account?.name]);
-  useCreditWatch(scores, names);
 
   const BellIcon = (
     <svg viewBox="0 0 24 24" width={mini ? 20 : 19} height={mini ? 20 : 19} fill="none" aria-hidden="true">

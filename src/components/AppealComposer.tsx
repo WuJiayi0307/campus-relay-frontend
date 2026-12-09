@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { APPEAL_REASONS, APPEAL_STATUS_TEXT } from "@/lib/constants";
-import { getTask, tasksOf } from "@/lib/campus";
-import { submitAppeal, useLiveOps } from "@/lib/live-ops";
+import { ACCEPTANCES, APPEALS, TASKS } from "@/lib/campus";
+import { useBackendData } from "@/lib/backend-data";
+import { submitAppeal } from "@/lib/live-ops";
 
 /* ============================================================
    发起申诉表单 —— 桌面端 / 手机端共用
@@ -11,6 +13,11 @@ import { submitAppeal, useLiveOps } from "@/lib/live-ops";
    管理员和普通用户都可以提交申诉内容：
    提交后进入「待审」队列，由管理员核实并作出处理结论。
    ============================================================ */
+
+export function AppealCenterComposer({ userId, compact }: { userId: string; compact?: boolean }) {
+  const taskId = Number(useSearchParams().get("taskId"));
+  return <AppealComposer userId={userId} taskId={taskId || null} compact={compact} />;
+}
 
 export function AppealComposer({
   userId,
@@ -24,7 +31,7 @@ export function AppealComposer({
   onSubmitted?: (id: number) => void;
   compact?: boolean;
 }) {
-  const { submittedAppeals, acceptancesOfStudent } = useLiveOps();
+  const backendVersion = useBackendData();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<string>(APPEAL_REASONS[0]);
   const [evidence, setEvidence] = useState("");
@@ -32,23 +39,19 @@ export function AppealComposer({
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(taskId ?? null);
 
-  const mine = submittedAppeals.filter((a) => a.appellantId === userId);
+  const mine = APPEALS.filter((a) => a.appellantId === userId);
 
   /* 本人发布过或接过的订单（含历史订单），供申诉中心选择 */
   const myTasks = useMemo(() => {
-    const ids = new Set<number>();
-    for (const t of tasksOf(userId)) ids.add(t.id);
-    for (const a of acceptancesOfStudent(userId)) ids.add(a.taskId);
-    return [...ids]
-      .map((id) => getTask(id))
-      .filter((t): t is NonNullable<typeof t> => !!t)
+    const acceptedIds = new Set(ACCEPTANCES.filter((a) => a.acceptorId === userId).map((a) => a.taskId));
+    return TASKS.filter((t) => t.publisherId === userId || acceptedIds.has(t.id))
       .sort((a, b) => (b.publishedAt || "").localeCompare(a.publishedAt || ""));
-  }, [userId, acceptancesOfStudent]);
+  }, [userId, backendVersion]);
 
-  const linkedTask = taskId ? getTask(taskId) : null;
-  const effectiveTaskId = taskId ?? selectedTaskId;
+  const linkedTask = myTasks.find((t) => t.id === taskId);
+  const effectiveTaskId = linkedTask?.id ?? myTasks.find((t) => t.id === selectedTaskId)?.id;
 
-  const onSubmit = () => {
+  const onSubmit = async () => {
     if (!effectiveTaskId) {
       setNotice({ kind: "err", text: "请选择要关联的订单" });
       return;
@@ -57,12 +60,13 @@ export function AppealComposer({
       setNotice({ kind: "err", text: "请填写申诉说明，便于管理员核实" });
       return;
     }
-    const a = submitAppeal({
+    const a = await submitAppeal({
       appellantId: userId,
       reason,
       evidence,
       taskId: effectiveTaskId,
     });
+    if (!a.ok) { setNotice({ kind: "err", text: a.error }); return; }
     setNotice({
       kind: "ok",
       text: `申诉 #${a.id} 已提交，等待管理员核实处理`,
@@ -142,7 +146,7 @@ export function AppealComposer({
         >
           关联订单（必填）
         </label>
-        {taskId ? (
+        {linkedTask ? (
           <div
             className={
               compact
@@ -150,7 +154,7 @@ export function AppealComposer({
                 : "border border-ink/20 bg-paper px-3 py-2.5 font-sans text-[13px] text-ink-2"
             }
           >
-            已关联 {linkedTask ? `${linkedTask.code} · ${linkedTask.title}` : `#${taskId}`}
+            已关联 {linkedTask.code} · {linkedTask.title}
           </div>
         ) : (
           <>

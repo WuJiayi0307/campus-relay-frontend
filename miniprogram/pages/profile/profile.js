@@ -6,7 +6,7 @@
 const users = require("../../utils/users");
 const ops = require("../../utils/store-ops");
 const { CREDIT_BASE_SCORE } = require("../../utils/config");
-const { applyNav } = require("../../utils/page-mixin");
+const { applyNav, refreshData } = require("../../utils/page-mixin");
 Page({
     data: {
         /* 导航栏尺寸（状态栏 / 胶囊按钮） */
@@ -19,7 +19,8 @@ Page({
         loggedIn: false,
         rows: [],
     },
-    onShow() {
+    async onShow() {
+        await refreshData();
         applyNav(this);
         const user = users.currentUser();
         if (!user) {

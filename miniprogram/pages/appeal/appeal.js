@@ -11,7 +11,7 @@ const ops = require("../../utils/store-ops");
 const users = require("../../utils/users");
 const store = require("../../utils/store");
 const { APPEAL_STATUS_TEXT, APPEAL_STATUS_TONE, APPEAL_FILTERS, CREDIT_BASE_SCORE } = require("../../utils/config");
-const { applyNav } = require("../../utils/page-mixin");
+const { applyNav, refreshData } = require("../../utils/page-mixin");
 Page({
     data: {
         /* 导航栏尺寸（状态栏 / 胶囊按钮） */
@@ -67,7 +67,8 @@ Page({
             taskTitle: task ? task.title : "",
         });
     },
-    onShow() {
+    async onShow() {
+        await refreshData();
         applyNav(this);
         this.reload();
     },
@@ -92,6 +93,9 @@ Page({
                 return;
             counts[f.key] = scoped.filter((a) => a.status === f.key).length;
         });
+        const taskOptions = user ? this.buildTaskOptions(user.id) : [];
+        const selected = taskOptions.find((t) => t.id === this.data.taskId);
+        const linked = this.data.taskLocked ? store.getTask(this.data.taskId) : selected;
         const filter = this.data.filter;
         const list = filter === "ALL" ? scoped : scoped.filter((a) => a.status === filter);
         /* 详情：优先选中的那条，否则选列表第一条 */
@@ -103,21 +107,20 @@ Page({
             list: list,
             current: picked,
             selectedId: picked ? picked.id : null,
-            taskOptions: user ? this.buildTaskOptions(user.id) : [],
+            taskOptions,
+            taskIndex: selected ? taskOptions.indexOf(selected) : -1,
+            taskId: this.data.taskLocked ? this.data.taskId : selected?.id ?? null,
+            taskCode: linked ? store.codeOf(linked.id) : this.data.taskLocked ? store.codeOf(this.data.taskId) : "",
+            taskTitle: linked?.title || "",
         });
         if (isAdmin)
             this.refreshCreditUsers();
     },
     /** 本人发布过或接过的订单（含历史订单），供申诉选择 */
     buildTaskOptions(studentId) {
-        return store
-            .listTasks()
-            .filter((t) => {
-            if (t.publisherId === studentId)
-                return true;
-            const acc = store.acceptanceOf(t.id);
-            return !!(acc && acc.acceptorId === studentId);
-        })
+        const acceptedTasks = new Set(ops.acceptedOf(studentId).map((row) => row.taskId));
+        return store.listTasks()
+            .filter((task) => task.publisherId === studentId || acceptedTasks.has(task.id))
             .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
             .map((t) => ({
             id: t.id,
@@ -155,7 +158,7 @@ Page({
     onEvidenceInput(e) {
         this.setData({ evidence: e.detail.value });
     },
-    onSubmit() {
+    async onSubmit() {
         const user = users.currentUser();
         if (!user) {
             wx.navigateTo({ url: "/pages/login/login" });
@@ -169,12 +172,13 @@ Page({
             wx.showToast({ title: "请填写申诉理由", icon: "none" });
             return;
         }
-        ops.submitAppeal({
+        const result = await ops.submitAppeal({
             appellantId: user.id,
             reason: this.data.reason,
             evidence: this.data.evidence,
             taskId: this.data.taskId,
         });
+        if (!result.ok) { wx.showToast({ title: result.error, icon: "none" }); return; }
         wx.showToast({ title: "已提交，等待处理", icon: "success" });
         this.setData({ reason: "", evidence: "" });
         this.reload();
@@ -183,13 +187,13 @@ Page({
     onReplyInput(e) {
         this.setData({ reply: e.detail.value });
     },
-    onSendReply() {
+    async onSendReply() {
         const user = users.currentUser();
         if (!this.data.reply.trim()) {
             this.setData({ notice: { kind: "err", text: "请先写下回复内容" } });
             return;
         }
-        const res = ops.decideAppeal(this.data.current.id, "REPLIED", this.data.reply.trim(), user ? user.id : "", users.allProfiles());
+        const res = await ops.decideAppeal(this.data.current.id, "REPLIED", this.data.reply.trim(), user ? user.id : "", users.allProfiles());
         if (!res.ok) {
             this.setData({ notice: { kind: "err", text: res.error } });
             return;
@@ -197,9 +201,9 @@ Page({
         this.setData({ reply: "", notice: { kind: "ok", text: "回复已发送给申诉人" } });
         this.reload();
     },
-    onApprove() {
+    async onApprove() {
         const user = users.currentUser();
-        const res = ops.decideAppeal(this.data.current.id, "APPROVED", "申诉成立：恢复被扣信誉分。", user ? user.id : "", users.allProfiles());
+        const res = await ops.decideAppeal(this.data.current.id, "APPROVED", "申诉成立：恢复被扣信誉分。", user ? user.id : "", users.allProfiles());
         if (!res.ok) {
             this.setData({ notice: { kind: "err", text: res.error } });
             return;
@@ -207,9 +211,9 @@ Page({
         this.setData({ notice: { kind: "ok", text: "已记录处理结论：申诉成立" } });
         this.reload();
     },
-    onReject() {
+    async onReject() {
         const user = users.currentUser();
-        const res = ops.decideAppeal(this.data.current.id, "REJECTED", "申诉不成立：维持原判定，申诉结束。", user ? user.id : "", users.allProfiles());
+        const res = await ops.decideAppeal(this.data.current.id, "REJECTED", "申诉不成立：维持原判定，申诉结束。", user ? user.id : "", users.allProfiles());
         if (!res.ok) {
             this.setData({ notice: { kind: "err", text: res.error } });
             return;
@@ -261,13 +265,13 @@ Page({
     onCreditReasonInput(e) {
         this.setData({ creditReason: e.detail.value });
     },
-    onAdjustCredit() {
+    async onAdjustCredit() {
         const user = users.currentUser();
         if (!this.data.creditTarget) {
             this.setData({ creditNotice: { kind: "err", text: "请先选择要调整的用户" } });
             return;
         }
-        const res = ops.adjustCredit(this.data.creditTarget, Number(this.data.creditDelta), this.data.creditReason, user ? user.id : "", users.allProfiles());
+        const res = await ops.adjustCredit(this.data.creditTarget, Number(this.data.creditDelta), this.data.creditReason, user ? user.id : "", users.allProfiles());
         if (!res.ok) {
             this.setData({ creditNotice: { kind: "err", text: res.error } });
             return;

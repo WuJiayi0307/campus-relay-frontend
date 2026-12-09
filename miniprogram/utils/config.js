@@ -1,21 +1,16 @@
-/**
- * 全局配置 —— 校园接力小程序
- * ------------------------------------------------------------
- * 后端接入前，所有接口走 mock 数据；
- * 接入后端后把 API_BASE 改成你的 HTTPS 域名，
- * 并在 MP 后台「开发 - 开发设置 - 服务器域名」配置同一域名。
- */
-/** 后端接口基地址（接入后端后修改这里） */
-const API_BASE = "";
-/** 是否使用本地 mock 数据（接入后端后改为 false） */
-const USE_MOCK = API_BASE === "";
-/** 接口地址拼接 */
+/* The loopback service is used by WeChat Developer Tools. */
+const DEVELOPMENT_API = "http://127.0.0.1:8000";
+const RELEASE_API = "https://www.nilu-campus.site";
+function currentApiBase() {
+    const info = typeof wx.getAccountInfoSync === "function" ? wx.getAccountInfoSync() : null;
+    const version = info && info.miniProgram && info.miniProgram.envVersion;
+    return version === "trial" || version === "release" ? RELEASE_API : DEVELOPMENT_API;
+}
+const API_BASE = currentApiBase();
+const USE_MOCK = false;
 function apiUrl(path) {
-    if (USE_MOCK)
-        return path;
-    if (/^https?:\/\//.test(path))
-        return path;
-    return `${API_BASE}${path.startsWith("/") ? "" : "/"}${path}`;
+    if (!API_BASE) throw new Error("尚未配置小程序正式环境的 HTTPS 后端地址");
+    return API_BASE + (path.startsWith("/api/v1/") ? path : "/api/v1" + (path.startsWith("/") ? path : "/" + path));
 }
 /* ============================================================
    平台支持信息 —— 忘记密码弹窗等共用
@@ -42,6 +37,7 @@ const END_TYPE_LABEL = {
     COMPLETED: "完成",
     AGENT_WITHDRAW: "接单人撤回",
     PUBLISHER_CANCEL: "发布人取消",
+    PUBLISHER_RELEASE: "发布人撤销接单",
     TIMEOUT: "超时",
     ADMIN_TERMINATE: "管理员终止",
 };

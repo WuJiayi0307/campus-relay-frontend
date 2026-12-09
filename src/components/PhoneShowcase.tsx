@@ -1,5 +1,7 @@
 "use client";
 
+import { useBackendData } from "@/lib/backend-data";
+
 import { useRef, useState } from "react";
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from "motion/react";
 import { PhoneFrame, Tag } from "./ui";
@@ -12,7 +14,6 @@ import { SpringWord } from "./Interactions";
    ============================================================ */
 
 /** 报酬最高的三张待接委托（真实 Task 数据） */
-const TOP_OPEN = [...OPEN_TASKS].sort((a, b) => b.reward - a.reward).slice(0, 3);
 
 const PHONE_STEPS = [
   { key: "browse", label: "浏览地图", en: "Browse", accent: "var(--color-brick)" },
@@ -116,6 +117,8 @@ export function PhoneShowcase() {
 /* ---------- 手机屏 1：浏览地图 ---------- */
 
 function BrowseScreen() {
+  useBackendData();
+  const topOpen = [...OPEN_TASKS].sort((a, b) => b.reward - a.reward).slice(0, 3);
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -153,7 +156,7 @@ function BrowseScreen() {
           按报酬排序
         </div>
         <div className="mt-2 space-y-1.5">
-          {TOP_OPEN.map((t, i) => (
+          {topOpen.map((t, i) => (
             <motion.div
               key={t.id}
               initial={{ opacity: 0, x: 20 }}

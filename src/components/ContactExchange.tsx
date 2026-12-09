@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { getContact, getPublicProfile, getLocalPublicProfile, getTask } from "@/lib/campus";
+import { getPublicProfile, getLocalPublicProfile, getTask } from "@/lib/campus";
 import { requestContact, resolveContactRequest, useLiveOps } from "@/lib/live-ops";
 import { maskContact } from "@/lib/contact-mask";
 
@@ -40,7 +40,7 @@ export function ContactExchange({
   mini?: boolean;
   onNotice?: (kind: "ok" | "err", text: string) => void;
 }) {
-  const { contactRequestOf } = useLiveOps();
+  const { contactRequestOf, contactFor } = useLiveOps();
   const [busy, setBusy] = useState(false);
 
   const req = contactRequestOf(taskId, requesterId, targetId);
@@ -48,7 +48,7 @@ export function ContactExchange({
   const pending = req?.status === "PENDING";
   const rejected = req?.status === "REJECTED";
 
-  const contact = approved ? getContact(targetId) : undefined;
+  const contact = approved ? contactFor(taskId, targetId) : undefined;
   /* 脱敏展示 —— 完整值只在用户主动点击复制时进入剪贴板 */
   const masked = contact ? maskContact(contact) : "";
   const profile = getPublicProfile(targetId) ?? getLocalPublicProfile(targetId);
@@ -63,9 +63,9 @@ export function ContactExchange({
     }
   };
 
-  const onRequest = () => {
+  const onRequest = async () => {
     setBusy(true);
-    const res = requestContact(taskId, requesterId, targetId);
+    const res = await requestContact(taskId, requesterId, targetId);
     setBusy(false);
     onNotice?.(
       res.ok ? "ok" : "err",
@@ -252,8 +252,8 @@ export function ContactRequestInbox({
 
   if (list.length === 0) return null;
 
-  const decide = (id: number, status: "APPROVED" | "REJECTED") => {
-    const res = resolveContactRequest(id, status, requesterId);
+  const decide = async (id: number, status: "APPROVED" | "REJECTED") => {
+    const res = await resolveContactRequest(id, status, requesterId);
     onNotice?.(
       res.ok ? "ok" : "err",
       res.ok

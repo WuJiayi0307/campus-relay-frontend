@@ -10,7 +10,7 @@ const ops = require("../../utils/store-ops");
 const users = require("../../utils/users");
 const store = require("../../utils/store");
 const { CREDIT_BASE_SCORE, END_TYPE_LABEL, RATING_TEXT, REVIEW_CREDIT_DELTA } = require("../../utils/config");
-const { applyNav } = require("../../utils/page-mixin");
+const { applyNav, refreshData } = require("../../utils/page-mixin");
 Page({
     data: {
         /* 导航栏尺寸（状态栏 / 胶囊按钮） */
@@ -28,7 +28,8 @@ Page({
         acceptances: [],
         ratingText: RATING_TEXT,
     },
-    onShow() {
+    async onShow() {
+        await refreshData();
         applyNav(this);
         const user = users.currentUser();
         if (!user) {
@@ -44,7 +45,7 @@ Page({
             let d = 0;
             if (a.endType === "COMPLETED")
                 d = 2;
-            else if (a.endType === "AGENT_WITHDRAW" || a.endType === "TIMEOUT")
+            else if (a.endType === "AGENT_WITHDRAW")
                 d = -5;
             const task = store.getTask(a.taskId);
             return {

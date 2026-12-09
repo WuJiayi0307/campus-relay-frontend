@@ -30,15 +30,11 @@ App({
     /* 隐私授权全局监听 —— 平台侧触发时由当前页面弹窗 */
     privacyGate.installGlobalListener();
 
-    const user = session.getSession();
+    const user = session.getSession()?.user;
     this.globalData.user = user || null;
 
     /* 结算超时订单并检查临近提醒 */
-    try {
-      store.refresh();
-    } catch (e) {
-      console.warn("[app] 初始化结算失败", e);
-    }
+    void store.refresh().catch(() => {});
 
     /* 隐私授权状态：只查询，不弹窗（最小必要原则） */
     wx.getPrivacySetting({
@@ -56,11 +52,7 @@ App({
 
   onShow() {
     /* 每次回到前台刷新一次数据 */
-    try {
-      store.refresh();
-    } catch (e) {
-      /* ignore */
-    }
+    void store.refresh().catch(() => {});
     this.refreshNav();
   },
 
@@ -71,7 +63,7 @@ App({
 
   /** 未读通知数（供 tabBar 角标使用） */
   unreadCount() {
-    const user = this.globalData.user;
+    const user = session.getSession()?.user;
     if (!user) return 0;
     return notifications.unreadCount(user.id);
   },

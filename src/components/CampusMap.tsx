@@ -1,9 +1,11 @@
 "use client";
 
+import { useBackendData } from "@/lib/backend-data";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useInView } from "motion/react";
 import {
-  ZONES, TASKS, project, getLocation, type Zone,
+  ZONES, openCountByZone, project, getLocation, type Zone,
 } from "@/lib/campus";
 import GEO from "@/lib/campus-geo.json";
 import {
@@ -519,14 +521,8 @@ export function CampusMap({
     };
   }, [pickupId, deliveryId]);
 
-  const zoneCounts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const t of TASKS) {
-      if (t.status === "COMPLETED") continue;
-      c[t.zone] = (c[t.zone] || 0) + 1;
-    }
-    return c;
-  }, []);
+  const backendVersion = useBackendData();
+  const zoneCounts = useMemo(() => openCountByZone(), [backendVersion]);
 
   const routePath = useMemo(() => {
     if (!p.pickup || !p.delivery) return null;

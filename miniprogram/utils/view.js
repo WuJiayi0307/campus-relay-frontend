@@ -18,7 +18,7 @@ const ORDER_STATE_LABEL = {
 function parseStamp(stamp) {
     if (!stamp)
         return 0;
-    const t = new Date(String(stamp).replace(" ", "T")).getTime();
+    const t = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/.test(stamp) ? stamp : String(stamp).replace(" ", "T") + "+08:00");
     return Number.isFinite(t) ? t : 0;
 }
 /** 委托是否已过截止时间 */
@@ -42,69 +42,37 @@ function hasActiveAcceptance(acceptance) {
  *   · 已过截止时间且没人接 → 超时未接单
  *
  * 旁观者拿不到接单明细时，也要能根据 status = ACCEPTED / PICKED_UP /
- * CONFIRMING 或服务端的 acceptanceId / acceptorId 判断「已被接单」，
+ * CONFIRMING 或服务端的 activeAcceptanceId 判断「已被接单」，
  * 不能把「没有接单明细」当成「无人接单」。
  */
 function orderStateOf(task, acceptance) {
     const now = Date.now();
-    /* 委托本身的 status 是权威结论 */
-    if (task.status === "COMPLETED")
-        return "COMPLETED";
-    if (task.status === "CANCELED")
-        return "CANCELED";
-    if (task.status === "EXPIRED")
-        return "TIMEOUT_UNACCEPTED";
-    /* 现场接单记录的终态 */
-    if (acceptance) {
-        if (acceptance.endType === "COMPLETED")
-            return "COMPLETED";
-        if (acceptance.acceptorConfirmedAt && acceptance.publisherConfirmedAt)
-            return "COMPLETED";
-        if (acceptance.endType === "PUBLISHER_CANCEL" ||
-            acceptance.endType === "ADMIN_TERMINATE") {
-            return "CANCELED";
-        }
-        if (acceptance.endType === "TIMEOUT")
-            return "TIMEOUT_INCOMPLETE";
-        if (acceptance.endType === "AGENT_WITHDRAW") {
-            /* 接单人主动退出 → 这一单回到待接单（若已过截止则算超时） */
-            return isPastDeadline(task, now) ? "TIMEOUT_UNACCEPTED" : "UNACCEPTED";
-        }
-        if (!acceptance.endType)
-            return "IN_PROGRESS";
+    if (task.status === "COMPLETED") return "COMPLETED";
+    if (task.status === "CANCELED") return "CANCELED";
+    if (task.status === "EXPIRED") {
+        return task.expiryReason === "ACCEPTED_NOT_PICKED_UP" || acceptance?.endType === "TIMEOUT"
+            ? "TIMEOUT_INCOMPLETE" : "TIMEOUT_UNACCEPTED";
     }
-    /* 服务端状态：已经有人接单，只是列表里没有接单明细 */
-    if (task.status === "PICKED_UP" || task.status === "CONFIRMING") {
-        /* 已取物：过截止时间仍继续送达 */
+    if (task.status === "PICKED_UP" || task.status === "CONFIRMING")
         return "IN_PROGRESS";
-    }
-    if (task.status === "ACCEPTED") {
-        /* 已接单但还没取物 → 过截止时间按超时未完成展示 */
+    if (task.status === "ACCEPTED" || task.activeAcceptanceId || hasActiveAcceptance(acceptance))
         return isPastDeadline(task, now) ? "TIMEOUT_INCOMPLETE" : "IN_PROGRESS";
-    }
-    /* 有效接单编号（服务端字段）—— 同样视为已被接单 */
-    if (task.acceptanceId || task.acceptorId) {
-        return isPastDeadline(task, now) ? "TIMEOUT_INCOMPLETE" : "IN_PROGRESS";
-    }
-    /* 没人接单 */
-    if (isPastDeadline(task, now))
-        return "TIMEOUT_UNACCEPTED";
-    return "UNACCEPTED";
+    return isPastDeadline(task, now) ? "TIMEOUT_UNACCEPTED" : "UNACCEPTED";
 }
 /**
  * 是否允许接单。
  * 首页、大厅、详情共用同一规则：
  *   · 没有任何有效接单记录
- *   · 服务端状态为 OPEN（或本地还没有状态）
- *   · 没有 acceptanceId / acceptorId
+ *   · 服务端状态为 OPEN
+ *   · 没有 activeAcceptanceId
  *   · 未过截止时间
  */
 function canAcceptTask(task, acceptance) {
     if (hasActiveAcceptance(acceptance))
         return false;
-    if (task.acceptanceId || task.acceptorId)
+    if (task.activeAcceptanceId)
         return false;
-    if (task.status && task.status !== "OPEN")
+    if (task.status !== "OPEN")
         return false;
     return !isPastDeadline(task);
 }

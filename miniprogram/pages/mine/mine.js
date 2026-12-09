@@ -13,7 +13,7 @@ const ops = require("../../utils/store-ops");
 const notify = require("../../utils/notifications");
 const ordersScope = require("../../utils/orders-scope");
 const { CREDIT_BASE_SCORE } = require("../../utils/config");
-const { applyNav, syncTabBar } = require("../../utils/page-mixin");
+const { applyNav, syncTabBar, refreshData } = require("../../utils/page-mixin");
 Page({
     data: {
         /* 导航栏尺寸 */
@@ -35,7 +35,8 @@ Page({
         reviewCount: 0,
         unread: 0,
     },
-    onShow() {
+    async onShow() {
+        await refreshData();
         this.refresh();
         applyNav(this);
         /* 让底部 tabBar 的高亮与当前页保持一致 */

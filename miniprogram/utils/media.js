@@ -10,7 +10,6 @@
  * 流程：wx.chooseMedia（compressed）→ wx.compressImage 再压 → wx.uploadFile
  *      → 本地只保存返回的 URL
  */
-const { upload } = require("./api");
 const { ensurePrivacyAuth } = require("./privacy-gate");
 /** 压缩后的最大长边（像素） */
 const MAX_EDGE = 1280;
@@ -123,14 +122,7 @@ function pickAndUpload(field = "file", count = 1) {
                     const f = files[i];
                     /* eslint-disable no-await-in-loop */
                     const small = await compress(f.path);
-                    try {
-                        const res = await upload("/api/upload", small, { kind: field });
-                        out.push({ url: res.url, name: res.name, local: small });
-                    }
-                    catch (err) {
-                        /* 后端未接入时退回本地路径 */
-                        out.push({ url: small, name: "凭证照片", local: small });
-                    }
+                    out.push({ url: small, name: "凭证照片", local: small });
                 }
                 resolve(out);
             })

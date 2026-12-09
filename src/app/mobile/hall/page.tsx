@@ -1,5 +1,7 @@
 "use client";
 
+import { useBackendData } from "@/lib/backend-data";
+
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CampusMap } from "@/components/CampusMap";
@@ -30,6 +32,7 @@ const FILTERS = ["全部", "书籍", "快递", "学习资料", "文具", "日用
 const REWARD_STEPS = [0, 8, 12, 16];
 
 export default function MobileHall() {
+  const backendVersion = useBackendData();
   const [cat, setCat] = useState("全部");
   const [zone, setZone] = useState<string | null>(null);
   const [minReward, setMinReward] = useState(0);
@@ -59,7 +62,7 @@ export default function MobileHall() {
       }
       return true;
     }).sort((a, b) => b.reward - a.reward);
-  }, [cat, zone, minReward, q, stateFilter, now]);
+  }, [backendVersion, cat, zone, minReward, q, stateFilter, now]);
 
   const clearFilters = () => {
     setZone(null);

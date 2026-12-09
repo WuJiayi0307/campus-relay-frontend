@@ -10,7 +10,7 @@ const notify = require("../../utils/notifications");
 const users = require("../../utils/users");
 const store = require("../../utils/store");
 const config = require("../../utils/config");
-const { applyNav } = require("../../utils/page-mixin");
+const { applyNav, refreshData } = require("../../utils/page-mixin");
 Page({
     data: {
         /* 导航栏尺寸（状态栏 / 胶囊按钮） */
@@ -54,7 +54,14 @@ Page({
             });
         }
     },
-    onShow() {
+    onHide() { clearInterval(this.noticeTimer); },
+    onUnload() { clearInterval(this.noticeTimer); },
+    async onShow() {
+        clearInterval(this.noticeTimer);
+        this.noticeTimer = setInterval(() => {
+            if (users.currentUser()) store.refresh().then(() => this.refresh()).catch(() => {});
+        }, 20000);
+        await refreshData();
         applyNav(this);
         this.refresh();
     },
@@ -178,7 +185,7 @@ Page({
         this.refresh();
     },
     /** 点面板里的一条 → 标记已读并打开该单的相关提醒弹窗 */
-    onPanelItemTap(e) {
+    async onPanelItemTap(e) {
         const id = e.currentTarget.dataset.id;
         const user = users.currentUser();
         if (!user)
@@ -186,7 +193,7 @@ Page({
         const item = notify.listFor(user.id).find((n) => n.id === id);
         if (!item)
             return;
-        notify.markRead(id);
+        await notify.markRead(id);
         this.setData({ showPanel: false });
         this.openDetail(item);
     },
@@ -209,7 +216,7 @@ Page({
         this.refresh();
     },
     /* ---------- 单单提醒弹窗 ---------- */
-    onItemTap(e) {
+    async onItemTap(e) {
         const id = e.currentTarget.dataset.id;
         const user = users.currentUser();
         if (!user)
@@ -217,7 +224,7 @@ Page({
         const item = notify.listFor(user.id).find((n) => n.id === id);
         if (!item)
             return;
-        notify.markRead(id);
+        await notify.markRead(id);
         this.openDetail(item);
     },
     onClosePopup() {
@@ -242,11 +249,11 @@ Page({
         wx.switchTab({ url: "/pages/hall/hall" });
     },
     /* ---------- 其他 ---------- */
-    onMarkAllRead() {
+    async onMarkAllRead() {
         const user = users.currentUser();
         if (!user)
             return;
-        notify.markAllRead(user.id);
+        await notify.markAllRead(user.id);
         this.refresh();
     },
     onGoLogin() {

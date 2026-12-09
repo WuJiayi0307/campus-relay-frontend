@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { APPEALS, TRANSACTIONS, getStudent } from "@/lib/campus";
 import { useSession } from "@/lib/auth";
 import { useCurrentAccount } from "@/lib/use-current-account";
 import { decideAppeal, useLiveOps } from "@/lib/live-ops";
 import { useSafeBack } from "@/lib/nav-helpers";
 import { APPEAL_STATUS_TEXT, APPEAL_STATUS_TONE, TX_TYPE_TEXT } from "@/lib/constants";
-import { AppealComposer } from "@/components/AppealComposer";
+import { AppealCenterComposer } from "@/components/AppealComposer";
 import { CreditAdmin } from "@/components/CreditAdmin";
 import { LoadMore } from "@/components/LoadMore";
 import { useLoadMore } from "@/lib/use-load-more";
@@ -79,13 +79,14 @@ export default function MobileAppeal() {
   const effectiveReviewer = decision ? decision.reviewerId : current?.reviewerId;
   const effectiveReviewedAt = decision ? decision.reviewedAt : current?.reviewedAt;
 
-  const apply = (
+  const apply = async (
     status: "APPROVED" | "REJECTED" | "PENDING_COMPENSATION" | "REPLIED",
     resolution: string,
   ) => {
     if (!current) return;
     /* 处理人记录管理员 username（与数据库 reviewer_id 保持一致） */
-    decideAppeal(current.id, status, resolution, user?.id ?? "admin");
+    const saved = await decideAppeal(current.id, status, resolution, user?.id ?? "admin");
+    if (!saved.ok) { setNotice(saved.error); return; }
     setNotice(
       status === "REPLIED"
         ? "回复已发送给申诉人"
@@ -127,7 +128,7 @@ export default function MobileAppeal() {
         {/* 发起申诉 —— 管理员与普通用户都可以提交 */}
         <div className="px-4 pt-3">
           {user && myId ? (
-            <AppealComposer userId={myId} compact />
+            <Suspense fallback={null}><AppealCenterComposer userId={myId} compact /></Suspense>
           ) : (
             <div className="m-card m-card-pad">
               <div className="text-[13.5px] font-medium">发起申诉</div>

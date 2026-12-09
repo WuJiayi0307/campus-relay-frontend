@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { submitTask } from "@/lib/publish-task";
+import { errorText } from "@/lib/backend-api";
+
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 import { CampusMap } from "@/components/CampusMap";
@@ -49,6 +52,7 @@ const CATEGORIES = [
 
 export function Publish() {
   const account = useCurrentAccount();
+  const publishing = useRef(false);
   const [step, setStep] = useState(0);
   const [pickup, setPickup] = useState<CampusLocation | null>(null);
   const [delivery, setDelivery] = useState<CampusLocation | null>(null);
@@ -70,6 +74,18 @@ export function Publish() {
 
   const [reward, setReward] = useState(12);
   const [published, setPublished] = useState(false);
+  const publish = async () => {
+    if (publishing.current) return;
+    if (!pickup || !delivery) { window.alert("请先选择取送地点"); return; }
+    publishing.current = true;
+    try {
+      const saved = await submitTask({ title: items[0]?.name || "校园接力委托", pickupId: pickup.id, deliveryId: delivery.id,
+        pickupDetail, deliveryDetail, reward, availableFrom: available, deadline, items });
+      setPublished(true);
+      if (saved.attachmentFailed) window.alert("委托已发布，部分图片上传失败");
+    } catch (error) { window.alert(errorText(error)); }
+    finally { publishing.current = false; }
+  };
 
   const totalItems = useMemo(() => items.length, [items]);
 
@@ -582,7 +598,7 @@ export function Publish() {
                 </button>
               ) : (
                 <button
-                  onClick={() => setPublished(true)}
+                  onClick={publish}
                   className="group relative overflow-hidden bg-brick px-5 py-3 font-sans text-[13.5px] text-paper sm:px-7"
                 >
                   <span className="absolute inset-0 origin-bottom scale-y-0 bg-forest transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-y-100" />

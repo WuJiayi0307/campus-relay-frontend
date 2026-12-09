@@ -1,5 +1,8 @@
 "use client";
 
+import { submitTask } from "@/lib/publish-task";
+import { errorText } from "@/lib/backend-api";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -74,6 +77,7 @@ export default function MobilePublish() {
 
 function MobilePublishInner() {
   const router = useRouter();
+  const publishing = useRef(false);
   const sp = useSearchParams();
 
   /* ---------- 首页带过来的预填参数（URL query） ---------- */
@@ -103,6 +107,18 @@ function MobilePublishInner() {
   const [deadlineRaw, setDeadlineRaw] = useState("");
   const [reward, setReward] = useState(12);
   const [published, setPublished] = useState(false);
+  const publish = async () => {
+    if (publishing.current) return;
+    if (!pickup || !delivery) { window.alert("请先选择取送地点"); return; }
+    publishing.current = true;
+    try {
+      const saved = await submitTask({ title: errandType || items[0]?.name || "校园接力委托", pickupId: pickup.id, deliveryId: delivery.id,
+        pickupDetail, deliveryDetail, reward, availableFrom: available, deadline, items });
+      setPublished(true);
+      if (saved.attachmentFailed) window.alert("委托已发布，部分图片上传失败");
+    } catch (error) { window.alert(errorText(error)); }
+    finally { publishing.current = false; }
+  };
 
   /* ============================================================
      预填同步 —— 首页选好的地点要真正写进来
@@ -666,7 +682,7 @@ function MobilePublishInner() {
           ) : (
             <button
               type="button"
-              onClick={() => setPublished(true)}
+              onClick={publish}
               className="m-btn m-btn-red flex-1"
             >
               {cfg.actionLabel} · ¥{reward}

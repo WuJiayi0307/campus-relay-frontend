@@ -20,7 +20,7 @@ const modes = require("../../utils/service-modes");
 const view = require("../../utils/view");
 const { LOCATIONS, searchLocations } = require("../../utils/map-locations");
 const { onPrivacyAgreed, onPrivacyRejected } = require("../../utils/privacy-gate");
-const { applyNav, syncTabBar } = require("../../utils/page-mixin");
+const { applyNav, syncTabBar, refreshData } = require("../../utils/page-mixin");
 /** 首页最多展示的任务条数（与 Web 端 PREVIEW = 6 一致） */
 const PREVIEW = 6;
 Page({
@@ -76,13 +76,15 @@ Page({
         });
         applyNav(this);
     },
-    onShow() {
+    async onShow() {
+        await refreshData();
         this.refresh();
         applyNav(this);
         /* 让底部 tabBar 的高亮与当前页保持一致 */
         syncTabBar(this);
     },
-    onPullDownRefresh() {
+    async onPullDownRefresh() {
+        await refreshData();
         this.refresh();
         wx.stopPullDownRefresh();
     },
@@ -90,9 +92,9 @@ Page({
     refresh() {
         const user = users.currentUser();
         const all = store.listTasks();
-        const now = new Date();
         /* 按分类筛选 */
         const filtered = all.filter((t) => {
+            if (!view.canAcceptTask(t, store.acceptanceOf(t.id))) return false;
             if (this.data.category === "全部")
                 return true;
             const names = (t.items || []).join(",");

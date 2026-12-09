@@ -1,5 +1,7 @@
 "use client";
 
+import { useBackendData } from "@/lib/backend-data";
+
 import Link from "next/link";
 import { motion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
@@ -14,6 +16,7 @@ import { TASKS, getLocation } from "@/lib/campus";
    ============================================================ */
 
 export function Hero() {
+  useBackendData();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const yMap = useTransform(scrollYProgress, [0, 1], [0, 140]);
@@ -269,7 +272,7 @@ const BAND_A = [
   "从图书馆到宿舍", "一份文件", "两本教材", "一趟顺路",
 ];
 
-const BAND_B = TASKS.slice(0, 8).map((t) => (
+const bandB = () => TASKS.slice(0, 8).map((t) => (
   <span key={t.id} className="flex items-center gap-2.5 whitespace-nowrap">
     <span className="font-mono-ui text-[11px] text-ink-3">
       {getLocation(t.pickupId)?.name} → {getLocation(t.deliveryId)?.name}
@@ -279,6 +282,7 @@ const BAND_B = TASKS.slice(0, 8).map((t) => (
 ));
 
 export function InfoBands() {
+  useBackendData();
   return (
     <section className="relative border-y border-ink/12 bg-paper-2/60 py-4">
       <Marquee
@@ -297,7 +301,7 @@ export function InfoBands() {
       />
       <div className="mt-2 border-t border-ink/10 pt-2">
         <Marquee
-          items={BAND_B}
+          items={bandB()}
           reverse
           duration={46}
           separator="—"

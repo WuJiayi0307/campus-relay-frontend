@@ -50,4 +50,7 @@ function locationById(id) {
     }
     return null;
 }
-module.exports = { LOCATIONS: LOCATIONS, searchLocations: searchLocations, locationById: locationById };
+function replaceLocations(list) {
+    LOCATIONS.splice(0, LOCATIONS.length, ...list);
+}
+module.exports = { LOCATIONS, searchLocations, locationById, replaceLocations };

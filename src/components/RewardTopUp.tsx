@@ -33,13 +33,13 @@ export function RewardTopUp({
 
   const topUp = topUpOf(taskId);
   /* 本次演示中的接单，或数据库里已有的接单记录 */
-  const isAccepted = accepted || !!acceptanceOf(taskId);
+  const isAccepted = accepted || !!(acceptanceOf(taskId) && !acceptanceOf(taskId)?.endedAt);
   const added = topUp?.total ?? 0;
   const total = currentReward + added;
 
-  const onTopUp = () => {
+  const onTopUp = async () => {
     const v = clampReward(amount);
-    const res = topUpReward(taskId, publisherId, v, isAccepted);
+    const res = await topUpReward(taskId, publisherId, v, isAccepted);
     if (res.ok) {
       setNotice({
         kind: "ok",

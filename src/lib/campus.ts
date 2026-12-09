@@ -1,35 +1,6 @@
-/**
- * Campus Relay — 数据层
- *
- * 所有数据来自课程项目数据库 ruc_campus 的 17 张关系表（由 _etl.py 从
- * ruc_campus_mysql/csv 导出）。类型严格对应真实表结构：
- *
- *   Student        -> STUDENTS
- *   Location      -> LOCATIONS      (+ LocationAlias -> aliases)
- *   Task          -> TASKS          (+ ItemPackage -> packageName)
- *   Item          -> TASKS[].items  (+ Image -> images)
- *   TaskAcceptance-> ACCEPTANCES    (+ Image -> evidence)
- *   Review        -> REVIEWS
- *   CreditLedger  -> CREDITS
- *   CurrencyLedger-> BALANCES
- *   Appeal        -> APPEALS
- *   Transaction   -> TRANSACTIONS
- *   Administrator -> ADMINS
- */
-
-import { mapRelayTasks, type ExpiryReason } from "./relay-model";
+import type { ExpiryReason } from "./relay-model";
 import LOCATIONS_RAW from "./data/locations.json";
 import ZONES_RAW from "./data/zones.json";
-import TASKS_RAW from "./data/tasks.json";
-import ACCEPTANCES_RAW from "./data/acceptances.json";
-import STUDENTS_RAW from "./data/students.json";
-import REVIEWS_RAW from "./data/reviews.json";
-import APPEALS_RAW from "./data/appeals.json";
-import TRANSACTIONS_RAW from "./data/transactions.json";
-import ADMINS_RAW from "./data/admins.json";
-import CREDITS_RAW from "./data/credits.json";
-import BALANCES_RAW from "./data/balances.json";
-import CONTACTS_RAW from "./data/contacts.json";
 
 /* ============================================================
    枚举（与数据库 CHECK 约束一致）
@@ -52,6 +23,7 @@ export const END_TYPES = [
   "COMPLETED",
   "AGENT_WITHDRAW",
   "PUBLISHER_CANCEL",
+  "PUBLISHER_RELEASE",
   "TIMEOUT",
   "ADMIN_TERMINATE",
 ] as const;
@@ -94,6 +66,7 @@ export const END_TYPE_LABEL: Record<EndType, string> = {
   COMPLETED: "完成",
   AGENT_WITHDRAW: "接单人撤回",
   PUBLISHER_CANCEL: "发布人取消",
+  PUBLISHER_RELEASE: "发布人撤销接单",
   TIMEOUT: "超时",
   ADMIN_TERMINATE: "管理员终止",
 };
@@ -167,16 +140,13 @@ export interface RelayTask {
   id: number;
   code: string;
   publisherId: string;
+  activeAcceptanceId?: number | null;
   /**
    * 到期结束的原因（仅 status = EXPIRED 时有意义）。
    * 由 relay-model.ts 从接口的 expiry_reason 映射而来；
    * 旧版接口没有这个字段时为 null → 显示「超时结束」。
    */
   expiryReason?: ExpiryReason | null;
-  /** 服务端返回的有效接单编号（列表接口可能没有接单明细，但会带这个字段） */
-  acceptanceId?: number | null;
-  /** 服务端返回的接单人学号（同上） */
-  acceptorId?: string;
   title: string;
   desc: string;
   reward: number;
@@ -206,6 +176,7 @@ export interface Acceptance {
   endedAt: string;
   endType: EndType | "";
   endReason: string;
+  hasDeliveryEvidence?: boolean;
   evidence: { stage: EvidenceStage | ""; path: string; caption: string }[];
 }
 
@@ -279,48 +250,57 @@ export interface Admin {
    数据
    ============================================================ */
 
-export const LOCATIONS = LOCATIONS_RAW as CampusLocation[];
+export const LOCATIONS = [...(LOCATIONS_RAW as CampusLocation[])];
 export const ZONES = ZONES_RAW as Zone[];
-export const TASKS = mapRelayTasks(TASKS_RAW as RelayTask[]) as RelayTask[];
-export const ACCEPTANCES = ACCEPTANCES_RAW as Acceptance[];
-export const STUDENTS = STUDENTS_RAW as Student[];
-export const REVIEWS = REVIEWS_RAW as Record<string, Review>;
-export const APPEALS = APPEALS_RAW as Appeal[];
-export const TRANSACTIONS = TRANSACTIONS_RAW as Transaction[];
-export const ADMINS = ADMINS_RAW as Admin[];
-export const CREDITS = CREDITS_RAW as Record<string, number>;
-/**
- * CurrencyLedger 快照 —— 平台已取消「账户余额 / 冻结余额」模型，
- * 金额统一以「累计接单报酬」口径呈现，此处仅保留数据库原始快照供参考。
- */
-export const BALANCES = BALANCES_RAW as Record<string, { balance: number; frozen: number }>;
-/**
- * 联系方式表 —— 主码 → 微信号 / 手机号。
- * 属于隐私信息，默认不公开，需要对方同意交换申请后才显示。
- */
-export const CONTACTS = CONTACTS_RAW as Record<string, string>;
+export const TASKS: RelayTask[] = [];
+export const ACCEPTANCES: Acceptance[] = [];
+export const STUDENTS: Student[] = [];
+export const REVIEWS: Record<string, Review> = {};
+export const APPEALS: Appeal[] = [];
+export const TRANSACTIONS: Transaction[] = [];
+export const ADMINS: Admin[] = [];
+export const CREDITS: Record<string, number> = {};
+export const OPEN_TASKS: RelayTask[] = [];
+export const ACCEPTANCES_BY_TASK: Record<number, Acceptance[]> = {};
+
+export function updateCampus(data: {
+  tasks: RelayTask[]; locations: CampusLocation[]; acceptances: Acceptance[];
+  students: Student[]; admins: Admin[]; reviews: Record<string, Review>; appeals: Appeal[];
+}) {
+  TASKS.splice(0, TASKS.length, ...data.tasks);
+  LOCATIONS.splice(0, LOCATIONS.length, ...(data.locations.length ? data.locations : LOCATIONS_RAW as CampusLocation[]));
+  const now = new Date();
+  const open = data.tasks.filter((task) => task.status === "OPEN" && !task.activeAcceptanceId && !isPastDeadline(task, now));
+  OPEN_TASKS.splice(0, OPEN_TASKS.length, ...open);
+  ACCEPTANCES.splice(0, ACCEPTANCES.length, ...data.acceptances);
+  STUDENTS.splice(0, STUDENTS.length, ...data.students);
+  ADMINS.splice(0, ADMINS.length, ...data.admins);
+  APPEALS.splice(0, APPEALS.length, ...data.appeals);
+  for (const key in CREDITS) delete CREDITS[key];
+  for (const student of data.students) CREDITS[student.id] = student.score - 100;
+  for (const key in REVIEWS) delete REVIEWS[key];
+  Object.assign(REVIEWS, data.reviews);
+  for (const key in ACCEPTANCES_BY_TASK) delete ACCEPTANCES_BY_TASK[key];
+  for (const acceptance of ACCEPTANCES) (ACCEPTANCES_BY_TASK[acceptance.taskId] ??= []).push(acceptance);
+}
 
 /* ============================================================
    查询
    ============================================================ */
 
-const locIndex = new Map(LOCATIONS.map((l) => [l.id, l]));
-const taskIndex = new Map(TASKS.map((t) => [t.id, t]));
-const studentIndex = new Map(STUDENTS.map((s) => [s.id, s]));
-
 export function getLocation(id?: number | null): CampusLocation | undefined {
   if (id == null) return undefined;
-  return locIndex.get(id);
+  return LOCATIONS.find((row) => row.id === id);
 }
 
 export function getTask(id?: number | null): RelayTask | undefined {
   if (id == null) return undefined;
-  return taskIndex.get(id);
+  return TASKS.find((row) => row.id === id);
 }
 
 export function getStudent(id?: string | null): Student | undefined {
   if (!id) return undefined;
-  return studentIndex.get(id);
+  return STUDENTS.find((row) => row.id === id);
 }
 
 /**
@@ -328,19 +308,7 @@ export function getStudent(id?: string | null): Student | undefined {
  * 属于隐私信息 —— 只有在对方同意交换申请后才应该展示给请求方。
  */
 export function getContact(id?: string | null): string | undefined {
-  if (!id) return undefined;
-  const fromDb = STUDENTS.find((s) => s.id === id)?.contact ?? CONTACTS[id];
-  if (fromDb) return fromDb;
-  /* 本地注册的用户 —— 联系方式存在本机注册表里 */
-  if (typeof window === "undefined") return undefined;
-  try {
-    const raw = window.localStorage.getItem("campus-relay.registry");
-    if (!raw) return undefined;
-    const list = JSON.parse(raw) as { id: string; contact: string }[];
-    return list.find((r) => r.id === id)?.contact;
-  } catch {
-    return undefined;
-  }
+  return getStudent(id)?.contact;
 }
 
 /**
@@ -392,33 +360,8 @@ export function getPublicProfile(id?: string | null): PublicProfile | undefined 
  * 本地注册表的公开档案（不在数据库快照里的用户）。
  * 前端阶段注册的用户同样可以发布 / 接单，所以也要能被看到。
  */
-export function getLocalPublicProfile(
-  id?: string | null,
-): PublicProfile | undefined {
-  if (!id) return undefined;
-  if (typeof window === "undefined") return undefined;
-  try {
-    const raw = window.localStorage.getItem("campus-relay.registry");
-    if (!raw) return undefined;
-    const list = JSON.parse(raw) as {
-      id: string;
-      name: string;
-      registeredAt: string;
-    }[];
-    const r = list.find((x) => x.id === id);
-    if (!r) return undefined;
-    return {
-      id: r.id,
-      name: r.name,
-      score: CREDIT_BASE_SCORE,
-      publishedCount: 0,
-      acceptedCount: 0,
-      completedCount: 0,
-      registeredAt: r.registeredAt,
-    };
-  } catch {
-    return undefined;
-  }
+export function getLocalPublicProfile(id?: string | null) {
+  return getPublicProfile(id);
 }
 
 /** 按管理员用户名查找（登录用） */
@@ -452,13 +395,6 @@ export function getReview(acceptanceId: number): Review | undefined {
 }
 
 /** 按 task_id 索引接单记录 */
-export const ACCEPTANCES_BY_TASK = ACCEPTANCES.reduce<Record<number, Acceptance[]>>(
-  (acc, a) => {
-    (acc[a.taskId] ||= []).push(a);
-    return acc;
-  },
-  {},
-);
 
 /** 某学生接过的单 */
 export function acceptancesOf(studentId: string): Acceptance[] {
@@ -626,7 +562,8 @@ export function orderStateTone(
 /** 解析数据库里的时间戳（YYYY-MM-DD HH:mm:ss） */
 export function parseStamp(stamp?: string | null): Date | null {
   if (!stamp) return null;
-  const d = new Date(stamp.replace(" ", "T"));
+  const value = stamp.replace(" ", "T");
+  const d = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : value + "+08:00");
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
@@ -715,7 +652,7 @@ export function orderStateOf(
     }
     return "IN_PROGRESS";
   }
-  if (task.acceptanceId || task.acceptorId) {
+  if (task.activeAcceptanceId) {
     return expired ? "TIMEOUT_INCOMPLETE" : "IN_PROGRESS";
   }
 
@@ -756,7 +693,7 @@ export function orderStateOfTask(task: RelayTask, now?: Date | null): OrderState
     return "IN_PROGRESS";
   }
   /* 服务端的有效接单编号：列表没有接单明细也算进行中 */
-  if (task.acceptanceId || task.acceptorId) {
+  if (task.activeAcceptanceId) {
     return isPastDeadline(task, now) ? "TIMEOUT_INCOMPLETE" : "IN_PROGRESS";
   }
   if (isPastDeadline(task, now)) return "TIMEOUT_UNACCEPTED";
@@ -764,7 +701,6 @@ export function orderStateOfTask(task: RelayTask, now?: Date | null): OrderState
 }
 
 /** 站点实时待接单（OPEN 且未过期） */
-export const OPEN_TASKS = TASKS.filter((t) => t.status === "OPEN");
 /** 进行中的单（含已接单/已取物/待确认） */
 export const ACTIVE_TASKS = TASKS.filter(
   (t) => t.status === "ACCEPTED" || t.status === "PICKED_UP" || t.status === "CONFIRMING",

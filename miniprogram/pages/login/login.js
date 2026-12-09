@@ -126,7 +126,8 @@ Page({
     },
     /** 学号输入：只保留数字并限制 10 位 */
     onStudentNoInput(e) {
-        const v = (e.detail.value || "").replace(/\D/g, "").slice(0, 10);
+        const raw = e.detail.value || "";
+        const v = this.data.mode === "REGISTER" ? raw.replace(/\D/g, "").slice(0, 10) : raw.slice(0, 64);
         this.setData({ studentNo: v, error: "" });
         return v;
     },
@@ -139,7 +140,7 @@ Page({
         this.setData({ agreed: !this.data.agreed, error: "" });
     },
     /** 提交 */
-    onSubmit() {
+    async onSubmit() {
         if (this.data.working)
             return;
         const { mode, name, studentNo, password, password2, contact, agreed } = this.data;
@@ -147,7 +148,7 @@ Page({
             this.setData({ error: "请输入学号" });
             return;
         }
-        if (!/^\d{10}$/.test(studentNo.trim())) {
+        if (mode === "REGISTER" && !/^\d{10}$/.test(studentNo.trim())) {
             this.setData({ error: "学号应为 10 位数字，请检查后重试" });
             return;
         }
@@ -175,8 +176,8 @@ Page({
         }
         this.setData({ working: true, error: "" });
         const res = mode === "LOGIN"
-            ? users.login({ studentNo: studentNo, password: password })
-            : users.register({
+            ? await users.login({ studentNo: studentNo, password: password })
+            : await users.register({
                 name: name,
                 studentNo: studentNo,
                 password: password,

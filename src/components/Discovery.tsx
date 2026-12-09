@@ -1,11 +1,13 @@
 "use client";
 
+import { useBackendData } from "@/lib/backend-data";
+
 import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { CampusMap } from "./CampusMap";
 import { Tag, Stamp, Reveal, SectionNum } from "./ui";
-import { TASKS, OPEN_TASKS, getLocation, orderStateOfTask, orderStateTone, ORDER_STATE_LABEL } from "@/lib/campus";
+import { OPEN_TASKS, getLocation, orderStateOfTask, orderStateTone, ORDER_STATE_LABEL } from "@/lib/campus";
 import { zoneColor } from "@/lib/map-colors";
 import { LoadMore } from "@/components/LoadMore";
 import { useLoadMore } from "@/lib/use-load-more";
@@ -13,9 +15,10 @@ import { useNow } from "@/lib/use-now";
 import { SpringWord } from "./Interactions";
 
 export function Discovery() {
+  useBackendData();
   const [active, setActive] = useState<string | null>(null);
   const now = useNow();
-  const sorted = [...TASKS].sort((a, b) => b.reward - a.reward);
+  const sorted = OPEN_TASKS.filter((t) => (!active || t.zone === active) && orderStateOfTask(t, now) === "UNACCEPTED").sort((a, b) => b.reward - a.reward);
 
   /* 分页加载 */
   const paged = useLoadMore(sorted);

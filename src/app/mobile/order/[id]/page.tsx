@@ -1,11 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { TASKS } from "@/lib/campus";
+import { fetchTask } from "@/lib/fetch-task";
 import MobileOrderDetail from "./detail";
-
-export function generateStaticParams() {
-  return TASKS.slice(0, 40).map((t) => ({ id: String(t.id) }));
-}
 
 export default function MobileOrderPage({
   params,
@@ -25,7 +21,7 @@ export default function MobileOrderPage({
  */
 async function Resolver({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const task = TASKS.find((t) => String(t.id) === id);
+  const task = await fetchTask(id);
   if (!task) notFound();
   return <MobileOrderDetail task={task} />;
 }

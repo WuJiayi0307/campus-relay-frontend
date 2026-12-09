@@ -9,7 +9,7 @@ import { useSession } from "@/lib/auth";
 import { useCurrentAccount } from "@/lib/use-current-account";
 import { decideAppeal, useLiveOps } from "@/lib/live-ops";
 import { APPEAL_STATUS_TEXT, TX_TYPE_TEXT } from "@/lib/constants";
-import { AppealComposer } from "@/components/AppealComposer";
+import { AppealCenterComposer } from "@/components/AppealComposer";
 import { LoadMore } from "@/components/LoadMore";
 import { useLoadMore } from "@/lib/use-load-more";
 
@@ -130,7 +130,7 @@ export function AppealDesk() {
       {/* 发起申诉 —— 管理员与普通用户都可以提交 */}
       <div className="mt-6">
         {user && myId ? (
-          <AppealComposer userId={myId} />
+          <AppealCenterComposer userId={myId} />
         ) : (
           <div className="border border-ink/15 bg-paper p-5">
             <div className="font-display text-[15px]">发起申诉</div>
@@ -343,11 +343,12 @@ function AdminActions({ appealId, reviewerId }: { appealId: number; reviewerId: 
   const [reply, setReply] = useState("");
   const done = appealDecisionOf(appealId);
 
-  const apply = (
+  const apply = async (
     status: "APPROVED" | "REJECTED" | "PENDING_COMPENSATION" | "REPLIED",
     resolution: string,
   ) => {
-    decideAppeal(appealId, status, resolution, reviewerId);
+    const saved = await decideAppeal(appealId, status, resolution, reviewerId);
+    if (!saved.ok) { setResult({ kind: "err", text: saved.error }); return; }
     setResult({
       kind: "ok",
       text:

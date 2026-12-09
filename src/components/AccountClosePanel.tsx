@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession } from "@/lib/auth";
+import { clearSession, useSession } from "@/lib/auth";
+import { useBackendData } from "@/lib/backend-data";
 import { checkCloseAccount, closeAccount } from "@/lib/account-close";
 
 /* ============================================================
@@ -21,7 +22,8 @@ import { checkCloseAccount, closeAccount } from "@/lib/account-close";
    ============================================================ */
 
 export function AccountClosePanel({ className }: { className?: string }) {
-  const { user, logout } = useSession();
+  const { user } = useSession();
+  const backendVersion = useBackendData();
   const [expanded, setExpanded] = useState(false);
   const [state, setState] = useState<ReturnType<typeof checkCloseAccount> | null>(null);
 
@@ -33,19 +35,19 @@ export function AccountClosePanel({ className }: { className?: string }) {
       return;
     }
     setState(checkCloseAccount(studentId));
-  }, [studentId, expanded]);
+  }, [studentId, expanded, backendVersion]);
 
   if (!user) return null;
 
   const canClose = state ? state.canClose : true;
 
-  const doClose = () => {
-    const res = closeAccount(studentId);
+  const doClose = async () => {
+    const res = await closeAccount(studentId);
     if (!res.ok) {
       window.alert(res.error ?? "注销失败");
       return;
     }
-    logout();
+    clearSession();
     setExpanded(false);
     window.location.href = "/account";
   };

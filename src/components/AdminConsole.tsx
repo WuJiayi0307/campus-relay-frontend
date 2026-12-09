@@ -98,12 +98,13 @@ export function AdminConsole() {
 
   const txById = useMemo(() => new Map(TRANSACTIONS.map((t) => [t.id, t])), []);
 
-  const apply = (
+  const apply = async (
     status: "APPROVED" | "REJECTED" | "PENDING_COMPENSATION" | "REPLIED",
     resolution: string,
   ) => {
     if (!current) return;
-    decideAppeal(current.id, status, resolution, admin?.username ?? "admin");
+    const saved = await decideAppeal(current.id, status, resolution, admin?.username ?? "admin");
+    if (!saved.ok) { setNotice(saved.error); return; }
     setNotice(
       status === "REPLIED"
         ? "回复已发送给申诉人"

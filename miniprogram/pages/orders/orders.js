@@ -13,7 +13,7 @@ const store = require("../../utils/store");
 const view = require("../../utils/view");
 const users = require("../../utils/users");
 const scope = require("../../utils/orders-scope");
-const { applyNav, syncTabBar } = require("../../utils/page-mixin");
+const { applyNav, syncTabBar, refreshData } = require("../../utils/page-mixin");
 /** 分页大小（与网页手机版一致） */
 const PAGE_SIZE = 12;
 Page({
@@ -51,7 +51,8 @@ Page({
         this.setData({ scope: s === "ACCEPTED" ? "ACCEPTED" : "PUBLISHED" });
         applyNav(this);
     },
-    onShow() {
+    async onShow() {
+        await refreshData();
         this.refresh();
         applyNav(this);
         /* 让底部 tabBar 的高亮与当前页保持一致 */

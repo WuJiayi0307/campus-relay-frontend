@@ -119,8 +119,8 @@ export function ReviewComposer({
       ? "m-btn m-btn-red-soft m-btn-block"
       : "flex min-h-[44px] w-full items-center justify-center border border-forest/40 bg-forest/8 px-4 py-2.5 text-center font-sans text-[13px] text-forest transition-colors hover:bg-forest hover:text-paper";
 
-  const submit = () => {
-    const res = submitReview({ taskId: task.id, reviewerId: publisherId, rating, content });
+  const submit = async () => {
+    const res = await submitReview({ taskId: task.id, reviewerId: publisherId, rating, content });
     if (!res.ok) {
       setNotice({ kind: "err", text: res.error });
       return;

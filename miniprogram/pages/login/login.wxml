@@ -34,7 +34,7 @@
     <block wx:if="{{mode === 'LOGIN'}}">
       <view class="m-input-box">
         <text class="lg-label">学号</text>
-        <input class="m-input" type="number" maxlength="10" placeholder="10 位学号" value="{{studentNo}}" bindinput="onStudentNoInput" bindfocus="onStudentNoFocus" />
+        <input class="m-input" type="text" maxlength="64" placeholder="10 位学号" value="{{studentNo}}" bindinput="onStudentNoInput" bindfocus="onStudentNoFocus" />
       </view>
       <view class="m-input-box">
         <text class="lg-label">密码</text>

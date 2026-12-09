@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useSession } from "@/lib/auth";
+import { clearSession, useSession } from "@/lib/auth";
+import { useBackendData } from "@/lib/backend-data";
 import { authStats } from "@/lib/auth-service";
 import { checkCloseAccount, closeAccount } from "@/lib/account-close";
 import { MSection, MRow } from "../shell";
@@ -13,6 +14,7 @@ import { IUser, IHeadset, IShieldCheck, IMessage } from "../icons";
 export default function MobileSettings() {
   const router = useRouter();
   const { user, logout } = useSession();
+  const backendVersion = useBackendData();
 
   /* 本机注册数依赖 localStorage，挂载后再取，避免 hydration mismatch */
   const [localRegistered, setLocalRegistered] = useState(0);
@@ -32,15 +34,15 @@ export default function MobileSettings() {
       return;
     }
     setCloseState(checkCloseAccount(studentId));
-  }, [studentId, showClose]);
+  }, [studentId, showClose, backendVersion]);
 
-  const doClose = () => {
-    const res = closeAccount(studentId);
+  const doClose = async () => {
+    const res = await closeAccount(studentId);
     if (!res.ok) {
       window.alert(res.error ?? "注销失败");
       return;
     }
-    logout();
+    clearSession();
     setShowClose(false);
     router.push("/mobile/mine");
   };

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { STUDENTS, getStudent } from "@/lib/campus";
+import { useBackendData } from "@/lib/backend-data";
 import { adjustCredit, useLiveOps } from "@/lib/live-ops";
 import { LoadMore } from "@/components/LoadMore";
 import { useLoadMore } from "@/lib/use-load-more";
@@ -24,6 +25,7 @@ export function CreditAdmin({
   compact?: boolean;
 }) {
   const { creditDeltaOf } = useLiveOps();
+  const backendVersion = useBackendData();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string>("");
   const [delta, setDelta] = useState(1);
@@ -37,18 +39,18 @@ export function CreditAdmin({
     return STUDENTS.filter(
       (x) => x.id.toLowerCase().includes(s) || x.name.toLowerCase().includes(s),
     ).slice(0, 60);
-  }, [q]);
+  }, [q, backendVersion]);
 
   const paged = useLoadMore(results, q);
 
   const target = sel ? getStudent(sel) : undefined;
 
-  const submit = () => {
+  const submit = async () => {
     if (!sel) {
       setNotice({ kind: "err", text: "请先选择要调整的用户" });
       return;
     }
-    const res = adjustCredit(sel, delta, reason, operatorId);
+    const res = await adjustCredit(sel, delta, reason, operatorId);
     if (res.ok) {
       setNotice({
         kind: "ok",

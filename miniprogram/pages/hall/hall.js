@@ -14,7 +14,7 @@ const view = require("../../utils/view");
 const { LOCATIONS } = require("../../utils/map-locations");
 const { ZONE_DATA } = require("../../utils/map-zones");
 const { onPrivacyAgreed, onPrivacyRejected } = require("../../utils/privacy-gate");
-const { applyNav, syncTabBar } = require("../../utils/page-mixin");
+const { applyNav, syncTabBar, refreshData } = require("../../utils/page-mixin");
 /** 每页加载条数（与 Web 端 useLoadMore 默认一致） */
 const PAGE_SIZE = 20;
 Page({
@@ -49,7 +49,8 @@ Page({
         zoneCounts: {},
         showPrivacy: false,
     },
-    onShow() {
+    async onShow() {
+        await refreshData();
         this.refresh();
         applyNav(this);
         /* 让底部 tabBar 的高亮与当前页保持一致 */
@@ -88,7 +89,7 @@ Page({
         /* 片区待接单量（地图气泡） */
         const counts = {};
         all.forEach((t) => {
-            if (this.stateOf(t) === "COMPLETED")
+            if (!view.canAcceptTask(t, store.acceptanceOf(t.id)))
                 return;
             const z = this.zoneOf(t.pickupId);
             if (z)

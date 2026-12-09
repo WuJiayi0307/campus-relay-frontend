@@ -155,13 +155,13 @@ export default function MobileAuth({ mode = "login" }: { mode?: "login" | "regis
                 label="学号"
                 value={studentNo}
                 onChange={(v) => {
-                  setStudentNo(v.replace(/\D/g, "").slice(0, 10));
+                  setStudentNo(v.slice(0, 64));
                   setStatus({ kind: "idle" });
                 }}
                 placeholder="10 位学号"
                 autoComplete="username"
-                inputMode="numeric"
-                maxLength={10}
+                inputMode="text"
+                maxLength={64}
               />
               <InputBox
                 label="密码"
