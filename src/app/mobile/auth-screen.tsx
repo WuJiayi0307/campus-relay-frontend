@@ -53,7 +53,7 @@ export default function MobileAuth({ mode = "login" }: { mode?: "login" | "regis
           </div>
           <button
             type="button"
-            onClick={() => router.push(user.role === "admin" ? "/admin" : "/mobile/mine")}
+            onClick={() => router.push("/mobile/mine")}
             className="m-btn m-btn-red m-btn-block mt-8"
           >
             继续浏览
