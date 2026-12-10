@@ -138,6 +138,8 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
   const acceptorConfirmed = !!acc?.acceptorConfirmedAt;
   const publisherConfirmed = !!acc?.publisherConfirmedAt;
   const beforePickup = !!activeAcc && task.status === "ACCEPTED" && !expired && !pickedUp;
+  const canPublisherCancelUnaccepted =
+    isPublisher && !activeAcc && task.status === "OPEN" && !expired;
   const canDeliver = isAcceptor && task.status === "PICKED_UP" && pickedUp && !acceptorConfirmed;
   const canAcceptorConfirm = canDeliver && !!activeAcc?.hasDeliveryEvidence;
   const canAcceptorWithdraw = isAcceptor && beforePickup;
@@ -206,7 +208,7 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
     );
   };
 
-  /* 发布人取消委托（接单后取消） */
+  /* 发布人取消委托（含尚未接单与接单后尚未取物） */
   const onCancelTask = async () => {
     if (!myId) {
       setNotice({ kind: "err", text: "请先登录" });
@@ -215,7 +217,12 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
     const res = await cancelTask(task.id, myId);
     setNotice(
       res.ok
-        ? { kind: "ok", text: "已取消该委托，接单结束，信誉分 −5" }
+        ? {
+            kind: "ok",
+            text: activeAcc
+              ? "已取消该委托，本次接单结束，信誉分 −5"
+              : "已取消该委托，未接单取消不扣信誉分",
+          }
         : { kind: "err", text: res.error },
     );
   };
@@ -915,9 +922,19 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
           </Link>
           {!activeAcc ? (
             isPublisher ? (
-              <span className="m-btn m-btn-ghost flex-1 pointer-events-none opacity-60">
-                {state === "UNACCEPTED" ? "等待接单人" : ORDER_STATE_LABEL[state]}
-              </span>
+              canPublisherCancelUnaccepted ? (
+                <button
+                  type="button"
+                  onClick={onCancelTask}
+                  className="m-btn m-btn-ghost flex-1"
+                >
+                  取消委托
+                </button>
+              ) : (
+                <span className="m-btn m-btn-ghost flex-1 pointer-events-none opacity-60">
+                  {state === "UNACCEPTED" ? "等待接单人" : ORDER_STATE_LABEL[state]}
+                </span>
+              )
             ) : canAccept ? (
               <button type="button" onClick={onAccept} className="m-btn m-btn-red flex-1">
                 我要接这一单
