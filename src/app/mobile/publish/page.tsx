@@ -1,7 +1,8 @@
 "use client";
 
-import { submitTask } from "@/lib/publish-task";
+import { submitTask, updateTask } from "@/lib/publish-task";
 import { errorText } from "@/lib/backend-api";
+import { useBackendData } from "@/lib/backend-data";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +13,7 @@ import {
   ITEM_TAGS,
   searchLocations,
   getLocation,
+  getTask,
   type CampusLocation,
 } from "@/lib/campus";
 import { MAX_REWARD, MIN_REWARD } from "@/lib/constants";
@@ -60,6 +62,7 @@ const CATEGORIES = [
 
 interface ItemDraft {
   id: number;
+  serverId?: number;
   name: string;
   category: string;
   desc: string;
@@ -79,6 +82,7 @@ function MobilePublishInner() {
   const router = useRouter();
   const publishing = useRef(false);
   const sp = useSearchParams();
+  useBackendData();
 
   /* ---------- 首页带过来的预填参数（URL query） ---------- */
   const pId = Number(sp.get("pickup"));
@@ -88,6 +92,9 @@ function MobilePublishInner() {
   const preErrandType = sp.get("errandType");
   const prePickup = pId ? (getLocation(pId) ?? null) : null;
   const preDelivery = dId ? (getLocation(dId) ?? null) : null;
+  const editId = Number(sp.get("edit")) || 0;
+  const editing = editId > 0;
+  const editingTask = editing ? getTask(editId) : undefined;
   /* 帮办模式默认归到「其他」，避免误标成书籍 */
   const initCategory = preCategory ?? (service === "errand" ? "其他" : "书籍");
 
@@ -107,15 +114,47 @@ function MobilePublishInner() {
   const [deadlineRaw, setDeadlineRaw] = useState("");
   const [reward, setReward] = useState(12);
   const [published, setPublished] = useState(false);
+  const [customTitle, setCustomTitle] = useState("");
+  const editLoaded = useRef(false);
+
+  useEffect(() => {
+    if (!editing || !editingTask || editLoaded.current) return;
+    setPickup(getLocation(editingTask.pickupId) ?? null);
+    setDelivery(getLocation(editingTask.deliveryId) ?? null);
+    setPickupDetail(editingTask.pickupDetail);
+    setDeliveryDetail(editingTask.deliveryDetail);
+    setItems(
+      editingTask.items.map((item) => ({
+        id: item.id,
+        serverId: item.id,
+        name: item.name,
+        category: item.category,
+        desc: item.desc,
+        tags: item.tags,
+        image: null,
+      })),
+    );
+    setAvailableRaw(editingTask.availableFrom);
+    setDeadlineRaw(editingTask.deadline);
+    setReward(editingTask.reward);
+    setCustomTitle(editingTask.title);
+    editLoaded.current = true;
+  }, [editing, editingTask]);
+
   const publish = async () => {
     if (publishing.current) return;
     if (!pickup || !delivery) { window.alert("请先选择取送地点"); return; }
     publishing.current = true;
     try {
-      const saved = await submitTask({ title: errandType || items[0]?.name || "校园接力委托", pickupId: pickup.id, deliveryId: delivery.id,
-        pickupDetail, deliveryDetail, reward, availableFrom: available, deadline, items });
+      const draft = { title: customTitle || errandType || items[0]?.name || "校园接力委托", pickupId: pickup.id, deliveryId: delivery.id,
+        pickupDetail, deliveryDetail, reward, availableFrom: available, deadline, items };
+      const saved = editing
+        ? await updateTask(editId, draft)
+        : await submitTask(draft);
       setPublished(true);
-      if (saved.attachmentFailed) window.alert("委托已发布，部分图片上传失败");
+      if (saved.attachmentFailed) {
+        window.alert(editing ? "委托已更新，部分图片上传失败" : "委托已发布，部分图片上传失败");
+      }
     } catch (error) { window.alert(errorText(error)); }
     finally { publishing.current = false; }
   };
@@ -225,6 +264,16 @@ function MobilePublishInner() {
     );
   };
 
+  if (editing && (!editingTask || !editLoaded.current)) {
+    return (
+      <div className="m-shell">
+        <div className="flex flex-1 items-center justify-center text-[13px] text-[#999]">
+          正在读取委托内容…
+        </div>
+      </div>
+    );
+  }
+
   if (published) {
     return (
       <div className="m-shell">
@@ -234,26 +283,35 @@ function MobilePublishInner() {
               <path d="m5 12.5 4.5 4.5L19 7" />
             </svg>
           </span>
-          <div className="mt-5 text-[18px] font-semibold">委托已发布</div>
+          <div className="mt-5 text-[18px] font-semibold">
+            {editing ? "委托已更新" : "委托已发布"}
+          </div>
           <div className="mt-2.5 text-[13px] leading-relaxed text-[#888]">
-            报酬 ¥{reward} 已记录。
+            {editing ? "修改内容已保存。" : `报酬 ¥${reward} 已记录。`}
             <br />
-            附近的接单人会收到通知，接单后双方线下诚信交接，双方确认完成即计入其累计接单报酬。
+            {editing
+              ? "该委托仍处于未接单状态，其他同学看到的将是更新后的内容。"
+              : "附近的接单人会收到通知，接单后双方线下诚信交接，双方确认完成即计入其累计接单报酬。"}
           </div>
 
-          <Link href="/mobile/hall" className="m-btn m-btn-red m-btn-block mt-8">
-            去委托大厅看看
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              setPublished(false);
-              setStep(0);
-            }}
-            className="m-btn m-btn-ghost m-btn-block mt-3"
+          <Link
+            href={editing ? `/mobile/order/${editId}` : "/mobile/hall"}
+            className="m-btn m-btn-red m-btn-block mt-8"
           >
-            再发一单
-          </button>
+            {editing ? "返回订单详情" : "去委托大厅看看"}
+          </Link>
+          {!editing && (
+            <button
+              type="button"
+              onClick={() => {
+                setPublished(false);
+                setStep(0);
+              }}
+              className="m-btn m-btn-ghost m-btn-block mt-3"
+            >
+              再发一单
+            </button>
+          )}
         </div>
       </div>
     );
@@ -269,7 +327,7 @@ function MobilePublishInner() {
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </button>
-          <div className="m-topbar-title">{cfg.flowTitle}</div>
+          <div className="m-topbar-title">{editing ? "修改委托" : cfg.flowTitle}</div>
         </div>
       </header>
 
@@ -685,7 +743,7 @@ function MobilePublishInner() {
               onClick={publish}
               className="m-btn m-btn-red flex-1"
             >
-              {cfg.actionLabel} · ¥{reward}
+              {editing ? "保存修改" : cfg.actionLabel} · ¥{reward}
             </button>
           )}
         </div>

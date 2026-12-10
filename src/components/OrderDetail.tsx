@@ -696,13 +696,21 @@ export function OrderDetail({ task: initialTask }: { task: RelayTask }) {
                     这一单还没有人接单，发布后会对附近的接单用户可见。
                   </p>
                   {canPublisherCancelUnaccepted && (
-                    <button
-                      type="button"
-                      onClick={onCancelTask}
-                      className="mt-4 flex min-h-[44px] w-full items-center justify-center border border-brick/40 bg-brick/6 px-4 py-3 text-center font-sans text-[13px] text-brick transition-colors hover:bg-brick hover:text-paper"
-                    >
-                      取消委托
-                    </button>
+                    <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                      <Link
+                        href={`/mobile/publish?edit=${task.id}`}
+                        className="flex min-h-[44px] flex-1 items-center justify-center border border-brick/40 bg-brick/6 px-4 py-3 text-center font-sans text-[13px] text-brick transition-colors hover:bg-brick hover:text-paper"
+                      >
+                        修改委托
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={onCancelTask}
+                        className="flex min-h-[44px] flex-1 items-center justify-center border border-ink/25 px-4 py-3 text-center font-sans text-[13px] text-ink-3 transition-colors hover:border-brick hover:text-brick"
+                      >
+                        取消委托
+                      </button>
+                    </div>
                   )}
                 </>
               ) : isPublisher && acc ? (

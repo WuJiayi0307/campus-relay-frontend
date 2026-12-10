@@ -923,13 +923,21 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
           {!activeAcc ? (
             isPublisher ? (
               canPublisherCancelUnaccepted ? (
-                <button
-                  type="button"
-                  onClick={onCancelTask}
-                  className="m-btn m-btn-ghost flex-1"
-                >
-                  取消委托
-                </button>
+                <>
+                  <Link
+                    href={`/mobile/publish?edit=${task.id}`}
+                    className="m-btn m-btn-red-soft flex-1"
+                  >
+                    修改委托
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={onCancelTask}
+                    className="m-btn m-btn-ghost flex-1"
+                  >
+                    取消委托
+                  </button>
+                </>
               ) : (
                 <span className="m-btn m-btn-ghost flex-1 pointer-events-none opacity-60">
                   {state === "UNACCEPTED" ? "等待接单人" : ORDER_STATE_LABEL[state]}

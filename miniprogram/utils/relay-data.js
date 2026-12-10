@@ -90,7 +90,7 @@ function publishPayload(input) {
         pickup_location_id: Number(input.pickupId), delivery_location_id: Number(input.deliveryId),
         pickup_detail: input.pickupDetail, delivery_detail: input.deliveryDetail,
         available_from: toIso(input.availableFrom), deadline: toIso(input.deadline),
-        items: input.items.map((item) => ({ name: item.name, category: item.category, quantity: item.count || 1,
+        items: input.items.map((item) => ({ item_id: item.serverId || undefined, name: item.name, category: item.category, quantity: item.count || 1,
             description: item.desc || null, precautions: (item.tags || []).join("、") || null })) };
 }
 module.exports = { taskFromApi, acceptanceFromApi, locationFromApi, appealFromApi, reviewFromApi, contactRequests, publishPayload, notificationFromApi, adjustmentFromApi, stamp };
