@@ -125,8 +125,10 @@ function refresh(taskId) {
         }
         state = merge();
         return state;
-    }).finally(() => { if (pending.get(key) === request)
-        pending.delete(key); });
+    }).finally(() => {
+        if (pending.get(key) === request)
+            pending.delete(key);
+    });
     pending.set(key, request);
     return request;
 }

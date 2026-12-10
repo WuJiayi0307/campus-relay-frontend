@@ -120,9 +120,9 @@ export function AdminConsole() {
   };
 
   return (
-    <main className="min-h-svh bg-paper pt-16">
+    <main className="min-h-svh overflow-x-hidden bg-paper pt-16">
       <Nav />
-      <div className="mx-auto max-w-[1600px] px-5 py-8 sm:px-8">
+      <div className="mx-auto w-full min-w-0 max-w-[1600px] overflow-x-hidden px-4 py-8 sm:px-8">
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6 sm:gap-6">
             <div>
@@ -134,7 +134,7 @@ export function AdminConsole() {
                 </span>
               </h1>
             </div>
-            <div className="flex flex-wrap gap-x-6 gap-y-4 sm:gap-8">
+            <div className="grid w-full min-w-0 grid-cols-2 gap-x-4 gap-y-4 sm:flex sm:w-auto sm:flex-wrap sm:gap-8">
               <StatCell label="Pending 待审" value={stats.pending} tone="mustard" />
               <StatCell label="Approved 通过" value={stats.approved} tone="forest" />
               <StatCell label="Rejected 驳回" value={stats.rejected} tone="brick" />
@@ -143,7 +143,7 @@ export function AdminConsole() {
           </div>
         </Reveal>
 
-        <div className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0">
+        <div className="no-scrollbar -mx-4 flex w-[calc(100%+2rem)] min-w-0 gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:w-auto sm:px-0">
           {(["ALL", "PENDING", "APPROVED", "REJECTED", "PENDING_COMPENSATION"] as const).map((k) => (
             <button
               key={k}

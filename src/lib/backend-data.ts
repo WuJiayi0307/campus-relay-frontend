@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { api, fileFor, storedToken } from "./backend-api";
-import { updateCampus, type Acceptance, type CampusLocation, type RelayTask, type Review, type Student, type Admin } from "./campus";
+import { getLocation, updateCampus, type Acceptance, type CampusLocation, type RelayTask, type Review, type Student, type Admin } from "./campus";
 import locationZones from "./data/location_zones.json";
 import { taskFromApi, acceptanceFromApi, locationFromApi, appealFromApi, reviewFromApi, contactRequests, notificationFromApi, adjustmentFromApi, stamp } from "../../miniprogram/utils/relay-data";
 
@@ -34,7 +34,9 @@ let loaded = false;
 let dataError = "";
 
 export function mapTask(raw: RawTask, includeImages = false): RelayTask {
-  const zone = (locationZones as Record<string, string>)[String(raw.pickup_location_id)] ?? "";
+  const zone = getLocation(raw.pickup_location_id)?.zone
+    ?? (locationZones as Record<string, string>)[String(raw.pickup_location_id)]
+    ?? "";
   return taskFromApi(raw, zone, (image: Media) => includeImages ? objectUrls.get(image.image_id) ?? "" : "") as RelayTask;
 }
 

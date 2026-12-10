@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { broadcastSystemMessage } from "@/lib/live-ops";
 
-export function SystemMessageAdmin() {
+export function SystemMessageAdmin({ compact = false }: { compact?: boolean }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
@@ -34,20 +34,26 @@ export function SystemMessageAdmin() {
   };
 
   return (
-    <section className="border border-line bg-paper p-4 sm:p-6">
+    <section
+      className={
+        compact
+          ? "rounded-[10px] border border-[#eee] bg-white p-3.5"
+          : "border border-line bg-paper p-4 sm:p-6"
+      }
+    >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div>
-          <h2 className="font-display text-xl">发布系统消息</h2>
-          <p className="mt-1.5 font-sans text-[12.5px] leading-relaxed text-ink-3">
+          <h2 className={compact ? "text-[15px] font-semibold text-[#242424]" : "font-display text-xl"}>发布系统消息</h2>
+          <p className={compact ? "mt-1 text-[11.5px] leading-relaxed text-[#999]" : "mt-1.5 font-sans text-[12.5px] leading-relaxed text-ink-3"}>
             发布平台更新、维护安排或服务公告。消息会进入所有当前有效注册用户的消息铃铛。
           </p>
         </div>
-        <span className="border border-brick/25 bg-brick/5 px-2.5 py-1 font-mono-ui text-[10px] uppercase tracking-[0.14em] text-brick">
+        <span className={compact ? "m-tag m-tag-red !px-2 !py-0.5" : "border border-brick/25 bg-brick/5 px-2.5 py-1 font-mono-ui text-[10px] uppercase tracking-[0.14em] text-brick"}>
           Admin only
         </span>
       </div>
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.72fr)]">
+      <div className={compact ? "mt-3 space-y-3" : "mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.72fr)]"}>
         <div className="space-y-4">
           <label className="block">
             <span className="font-mono-ui text-[10px] uppercase tracking-[0.18em] text-ink-3">
@@ -60,7 +66,11 @@ export function SystemMessageAdmin() {
                 setNotice(null);
               }}
               placeholder="例如：系统维护通知"
-              className="mt-2 w-full border border-ink/20 bg-paper px-3 py-2.5 font-sans text-[13px] outline-none transition-colors placeholder:text-ink-3/40 focus:border-brick"
+              className={
+                compact
+                  ? "mt-2 w-full rounded-[8px] border border-[#eee] bg-[#fafafa] px-3 py-2 text-[13px] text-[#252525] outline-none focus:border-[#e5483f]"
+                  : "mt-2 w-full border border-ink/20 bg-paper px-3 py-2.5 font-sans text-[13px] outline-none transition-colors placeholder:text-ink-3/40 focus:border-brick"
+              }
             />
           </label>
           <label className="block">
@@ -75,12 +85,16 @@ export function SystemMessageAdmin() {
               }}
               rows={5}
               placeholder="写清楚更新时间、影响范围和用户需要做什么。"
-              className="mt-2 w-full resize-y border border-ink/20 bg-paper px-3 py-2.5 font-sans text-[13px] leading-relaxed outline-none transition-colors placeholder:text-ink-3/40 focus:border-brick"
+              className={
+                compact
+                  ? "mt-2 w-full resize-y rounded-[8px] border border-[#eee] bg-[#fafafa] px-3 py-2 text-[13px] leading-relaxed text-[#252525] outline-none focus:border-[#e5483f]"
+                  : "mt-2 w-full resize-y border border-ink/20 bg-paper px-3 py-2.5 font-sans text-[13px] leading-relaxed outline-none transition-colors placeholder:text-ink-3/40 focus:border-brick"
+              }
             />
           </label>
         </div>
 
-        <div className="border border-line bg-paper-2/60 p-4">
+        {!compact && <div className="border border-line bg-paper-2/60 p-4">
           <span className="font-mono-ui text-[10px] uppercase tracking-[0.18em] text-ink-3">
             用户端预览
           </span>
@@ -99,7 +113,7 @@ export function SystemMessageAdmin() {
           <p className="mt-3 font-sans text-[11.5px] leading-relaxed text-ink-3">
             发布后会写入数据库，即使用户当时不在线，下次打开消息中心也能看到。
           </p>
-        </div>
+        </div>}
       </div>
 
       {notice && (
@@ -119,7 +133,11 @@ export function SystemMessageAdmin() {
           type="button"
           onClick={() => void submit()}
           disabled={sending}
-          className="inline-flex min-h-[42px] items-center justify-center bg-brick px-5 py-2.5 font-sans text-[13px] text-paper transition-colors hover:bg-brick-deep disabled:cursor-wait disabled:opacity-60"
+          className={
+            compact
+              ? "m-btn m-btn-red m-btn-block disabled:cursor-wait disabled:opacity-60"
+              : "inline-flex min-h-[42px] items-center justify-center bg-brick px-5 py-2.5 font-sans text-[13px] text-paper transition-colors hover:bg-brick-deep disabled:cursor-wait disabled:opacity-60"
+          }
         >
           {sending ? "正在发布…" : "发布系统消息"}
         </button>

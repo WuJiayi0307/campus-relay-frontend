@@ -2,7 +2,7 @@ import { api, upload } from "./backend-api";
 import { refreshClient } from "./backend-data";
 import { publishPayload } from "../../miniprogram/utils/relay-data";
 
-type Draft = { title: string; description?: string; reward: number; pickupId: number; deliveryId: number;
+type Draft = { campus: "zhongguancun" | "tongzhou"; title: string; description?: string; reward: number; pickupId: number; deliveryId: number;
   pickupDetail: string; deliveryDetail: string; availableFrom: string; deadline: string;
   items: { serverId?: number; name: string; category: string; desc: string; tags: string[]; image: string | null }[] };
 

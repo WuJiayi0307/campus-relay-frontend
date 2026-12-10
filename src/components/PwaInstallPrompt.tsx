@@ -96,7 +96,7 @@ export function PwaInstallPrompt() {
             />
             <circle cx="25" cy="64" r="8" fill="currentColor" />
             <circle cx="48" cy="32" r="8" fill="currentColor" />
-            <circle cx="71" cy="64" r="7" fill="#f3c66b" />
+            <circle cx="71" cy="64" r="7" fill="currentColor" />
           </svg>
         </div>
         <div className="min-w-0 flex-1">

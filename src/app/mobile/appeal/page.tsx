@@ -303,7 +303,7 @@ export default function MobileAppeal() {
         {/* 管理员：信誉分管理 */}
         {user?.role === "admin" && (
           <div className="space-y-3 px-4 py-3">
-            <SystemMessageAdmin />
+            <SystemMessageAdmin compact />
             <CreditAdmin operatorId={user.studentId ?? user.id} compact />
           </div>
         )}

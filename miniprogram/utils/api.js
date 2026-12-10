@@ -28,12 +28,14 @@ function request({ path, method = "GET", data, auth = true, mutation = false }) 
         const token = auth ? getToken() : "";
         wx.request({
             url: apiUrl(path), method, data, header: headers(auth, mutation, true), timeout: 15000,
-            success(res) { try {
-                resolve(result(res, token));
-            }
-            catch (e) {
-                reject(e);
-            } },
+            success(res) {
+                try {
+                    resolve(result(res, token));
+                }
+                catch (e) {
+                    reject(e);
+                }
+            },
             fail(err) { reject(new Error((err === null || err === void 0 ? void 0 : err.errMsg) || "无法连接后端服务")); },
         });
     });
@@ -45,12 +47,14 @@ function upload(path, filePath) {
         const token = getToken();
         wx.uploadFile({
             url: apiUrl(path), filePath, name: "file", header: headers(true, true, false), timeout: 30000,
-            success(res) { try {
-                resolve(result(res, token));
-            }
-            catch (e) {
-                reject(e);
-            } },
+            success(res) {
+                try {
+                    resolve(result(res, token));
+                }
+                catch (e) {
+                    reject(e);
+                }
+            },
             fail(err) { reject(new Error((err === null || err === void 0 ? void 0 : err.errMsg) || "上传失败，请重试")); },
         });
     });

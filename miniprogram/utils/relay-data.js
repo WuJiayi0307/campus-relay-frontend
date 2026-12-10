@@ -21,7 +21,7 @@ function taskFromApi(row, zone = "", media = (image) => image.file_path) {
             desc: item.description || "", detail: item.location_detail || "", tags: (item.precautions || "").split("、").filter(Boolean),
             images, photos: images };
     });
-    return { id: row.task_id, code: "CR—" + pad(row.task_id), publisherId: row.publisher_id,
+    return { id: row.task_id, code: "CR—" + pad(row.task_id), publisherId: row.publisher_id, campus: row.campus || "zhongguancun",
         title: row.title, desc: row.description || "", reward: row.reward,
         pickupId: row.pickup_location_id, deliveryId: row.delivery_location_id,
         pickupDetail: row.pickup_detail || "", deliveryDetail: row.delivery_detail || "",
@@ -42,7 +42,8 @@ function acceptanceFromApi(row, media = (image) => image.file_path) {
 }
 function locationFromApi(row) {
     return { id: row.location_id, name: row.name, lon: row.longitude, lat: row.latitude, type: row.location_type,
-        desc: row.description || "", aliases: row.aliases || [], openTaskCount: row.open_task_count || 0 };
+        desc: row.description || "", aliases: row.aliases || [], openTaskCount: row.open_task_count || 0,
+        campus: row.campus || "zhongguancun", zone: row.zone || undefined };
 }
 function appealFromApi(row) {
     return { id: row.appeal_id, appellantId: row.appellant_id, taskId: row.task_id, targetTransactionId: null,
@@ -86,7 +87,8 @@ function contactRequests(state, tasks, acceptances) {
     return all;
 }
 function publishPayload(input) {
-    return { title: input.title.trim(), description: input.description || null, reward: Number(input.reward),
+    return { campus: input.campus === "tongzhou" ? "tongzhou" : "zhongguancun",
+        title: input.title.trim(), description: input.description || null, reward: Number(input.reward),
         pickup_location_id: Number(input.pickupId), delivery_location_id: Number(input.deliveryId),
         pickup_detail: input.pickupDetail, delivery_detail: input.deliveryDetail,
         available_from: toIso(input.availableFrom), deadline: toIso(input.deadline),

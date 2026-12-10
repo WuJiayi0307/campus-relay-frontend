@@ -78,7 +78,7 @@ function isEnabled(kind) {
 }
 /** 通知类别的展示元信息（与 Web 端保持一致） */
 const NOTIFY_META = {
-    SYSTEM: { icon: "i", tag: "系统消息", tone: "green" },
+    SYSTEM: { icon: "i", tag: "系统消息", tone: "red" },
     CONTACT_REQUEST: { icon: "☎", tag: "待处理", tone: "red" },
     CONTACT_APPROVED: { icon: "✓", tag: "已同意", tone: "green" },
     CONTACT_REJECTED: { icon: "✕", tag: "已拒绝", tone: "gray" },
