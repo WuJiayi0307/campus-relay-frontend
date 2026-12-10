@@ -10,6 +10,7 @@ import { useSafeBack } from "@/lib/nav-helpers";
 import { APPEAL_STATUS_TEXT, APPEAL_STATUS_TONE, TX_TYPE_TEXT } from "@/lib/constants";
 import { AppealCenterComposer } from "@/components/AppealComposer";
 import { CreditAdmin } from "@/components/CreditAdmin";
+import { SystemMessageAdmin } from "@/components/SystemMessageAdmin";
 import { LoadMore } from "@/components/LoadMore";
 import { useLoadMore } from "@/lib/use-load-more";
 import { MSection } from "../shell";
@@ -301,7 +302,8 @@ export default function MobileAppeal() {
 
         {/* 管理员：信誉分管理 */}
         {user?.role === "admin" && (
-          <div className="px-4 py-3">
+          <div className="space-y-3 px-4 py-3">
+            <SystemMessageAdmin />
             <CreditAdmin operatorId={user.studentId ?? user.id} compact />
           </div>
         )}

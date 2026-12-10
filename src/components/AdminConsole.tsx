@@ -17,6 +17,7 @@ import { decideAppeal, useLiveOps } from "@/lib/live-ops";
 import { useSession } from "@/lib/auth";
 import { APPEAL_STATUS_TEXT, TX_TYPE_TEXT } from "@/lib/constants";
 import { CreditAdmin } from "@/components/CreditAdmin";
+import { SystemMessageAdmin } from "@/components/SystemMessageAdmin";
 import { LoadMore } from "@/components/LoadMore";
 import { useLoadMore } from "@/lib/use-load-more";
 
@@ -338,6 +339,13 @@ export function AdminConsole() {
             <OverviewCard title="用户" count={STUDENTS.length} note="含累计接单报酬与信誉分" />
             <OverviewCard title="报酬记录" count={TRANSACTIONS.length} note="注册 / 完成结算 / 退回" />
             <OverviewCard title="申诉" count={APPEALS.length} note="含管理员回复与信誉调整" />
+          </div>
+        </Reveal>
+
+        {/* 系统消息 */}
+        <Reveal>
+          <div className="mt-6">
+            <SystemMessageAdmin />
           </div>
         </Reveal>
 

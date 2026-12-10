@@ -1,6 +1,6 @@
 "use client";
 
-import { useBackendData } from "@/lib/backend-data";
+import { readBackendState, useBackendData } from "@/lib/backend-data";
 
 import Link from "next/link";
 import { motion, useScroll, useTransform } from "motion/react";
@@ -17,6 +17,7 @@ import { TASKS, getLocation } from "@/lib/campus";
 
 export function Hero() {
   useBackendData();
+  const { stats } = readBackendState();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const yMap = useTransform(scrollYProgress, [0, 1], [0, 140]);
@@ -128,7 +129,7 @@ export function Hero() {
             {[
               { k: TASKS.length.toLocaleString("en-US"), l: "在册委托", s: "Task" },
               { k: "87", l: "校园地点", s: "Locations" },
-              { k: "500", l: "注册用户", s: "Students" },
+              { k: stats.students.toLocaleString("en-US"), l: "注册用户", s: "Students" },
             ].map((s) => (
               <div key={s.l} className="min-w-0">
                 <div className="font-display text-[clamp(20px,6vw,26px)] leading-none text-ink">{s.k}</div>

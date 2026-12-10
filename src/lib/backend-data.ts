@@ -16,9 +16,11 @@ type Account = Profile & { close_state?: { canClose: boolean; blockers: { reason
 type ClientState = { tasks: RawTask[]; acceptances: RawAcceptance[]; locations: Parameters<typeof locationFromApi>[0][];
   notifications?: Parameters<typeof notificationFromApi>[0][]; credit_adjustments?: Parameters<typeof adjustmentFromApi>[0][];
   profiles: Record<string, Profile>; account: Account | null; appeals: RawAppeal[];
+  public_stats?: { students: number; registered_students: number; admins: number };
   contacts: Parameters<typeof contactRequests>[0]["contacts"]; contact_values: Record<string, { student_id: string; contact: string }> };
 type Media = { image_id: number; file_path: string };
-const empty: ClientState = { tasks: [], acceptances: [], locations: [], profiles: {}, account: null, contacts: {}, contact_values: {}, appeals: [] };
+const empty: ClientState = { tasks: [], acceptances: [], locations: [], profiles: {}, account: null, contacts: {}, contact_values: {}, appeals: [],
+  public_stats: { students: 0, registered_students: 0, admins: 0 } };
 let base = empty;
 const details = new Map<number, ClientState>();
 const media = new Map<number, Promise<string>>();
@@ -189,4 +191,6 @@ export function useTaskData(task: RelayTask) {
   const received = details.get(id)?.tasks[0];
   return received ? mapTask(received, true) : task;
 }
-export function readBackendState() { return { account: base.account, ...contactData, dataError }; }
+export function readBackendState() {
+  return { account: base.account, stats: base.public_stats ?? empty.public_stats!, ...contactData, dataError };
+}
