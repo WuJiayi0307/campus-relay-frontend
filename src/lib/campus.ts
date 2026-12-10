@@ -330,10 +330,18 @@ export function updateCampus(data: {
   tasks: RelayTask[]; locations: CampusLocation[]; acceptances: Acceptance[];
   students: Student[]; admins: Admin[]; reviews: Record<string, Review>; appeals: Appeal[];
 }) {
-  const zhongguancunLocations = (data.locations.length
-    ? data.locations.map((location) => ({ ...location, campus: "zhongguancun" as CampusKey }))
-    : ZHONGGUANCUN_LOCATIONS);
-  LOCATIONS.splice(0, LOCATIONS.length, ...zhongguancunLocations, ...TONGZHOU_LOCATIONS);
+  const backendLocations = data.locations.length ? data.locations : [];
+  const zhongguancunLocations = backendLocations.length
+    ? backendLocations
+        .filter((location) => campusOfLocation(location) === "zhongguancun")
+        .map((location) => ({ ...location, campus: "zhongguancun" as CampusKey }))
+    : ZHONGGUANCUN_LOCATIONS;
+  const tongzhouLocations = backendLocations.length
+    ? backendLocations
+        .filter((location) => campusOfLocation(location) === "tongzhou")
+        .map((location) => ({ ...location, campus: "tongzhou" as CampusKey }))
+    : TONGZHOU_LOCATIONS;
+  LOCATIONS.splice(0, LOCATIONS.length, ...zhongguancunLocations, ...tongzhouLocations);
   const campusByLocation = new Map(LOCATIONS.map((location) => [location.id, campusOfLocation(location)]));
   TASKS.splice(0, TASKS.length, ...data.tasks.map((task) => ({
     ...task,

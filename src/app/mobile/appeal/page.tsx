@@ -125,7 +125,7 @@ export default function MobileAppeal() {
         ))}
       </div>
 
-      <div className="mx-auto max-w-[520px]">
+      <div className="mx-auto w-full min-w-0 max-w-[520px]">
         {/* 发起申诉 —— 管理员与普通用户都可以提交 */}
         <div className="px-4 pt-3">
           {user && myId ? (
