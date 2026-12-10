@@ -441,6 +441,36 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
           </div>
         </div>
 
+        {/* 联系方式交换 —— 放在路线与地图之间，减少手机端滚动距离 */}
+        {myId && acc && (
+          <div className="px-4 pt-3">
+            <ContactExchange
+              taskId={task.id}
+              requesterId={myId}
+              targetId={acc.acceptorId === myId ? task.publisherId : acc.acceptorId}
+              targetName={
+                acc.acceptorId === myId
+                  ? getStudent(task.publisherId)?.name
+                  : getStudent(acc.acceptorId)?.name
+              }
+              compact
+              onNotice={(kind, text) => setNotice({ kind, text })}
+            />
+          </div>
+        )}
+
+        {/* 我需要处理的联系方式申请 */}
+        {myId && (
+          <div className="px-4 pt-3">
+            <ContactRequestInbox
+              requesterId={myId}
+              compact
+              mini
+              onNotice={(kind, text) => setNotice({ kind, text })}
+            />
+          </div>
+        )}
+
         {/* 地图 —— 可双指缩放、单指拖动；手势不会带动页面上下滚动 */}
         <div className="m-section !mt-3 !p-0">
           <div className="aspect-[1000/700] w-full">
@@ -718,37 +748,6 @@ export default function MobileOrderDetail({ task: initialTask }: { task: RelayTa
               currentReward={task.reward}
               accepted={!!acc}
               compact
-            />
-          </div>
-        )}
-
-        {/* 联系方式交换 —— 隐私信息需要对方同意才解锁
-            发布人与接单人是双向的：谁都可以向对方申请。 */}
-        {myId && acc && (
-          <div className="px-4 pt-3">
-            <ContactExchange
-              taskId={task.id}
-              requesterId={myId}
-              targetId={acc.acceptorId === myId ? task.publisherId : acc.acceptorId}
-              targetName={
-                acc.acceptorId === myId
-                  ? getStudent(task.publisherId)?.name
-                  : getStudent(acc.acceptorId)?.name
-              }
-              compact
-              onNotice={(kind, text) => setNotice({ kind, text })}
-            />
-          </div>
-        )}
-
-        {/* 我需要处理的联系方式申请 */}
-        {myId && (
-          <div className="px-4 pt-3">
-            <ContactRequestInbox
-              requesterId={myId}
-              compact
-              mini
-              onNotice={(kind, text) => setNotice({ kind, text })}
             />
           </div>
         )}
