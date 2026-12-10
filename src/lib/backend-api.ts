@@ -1,4 +1,5 @@
 export const SESSION_STORAGE_KEY = "campus-relay.backend-session";
+const BACKEND_URL = (process.env.NEXT_PUBLIC_RELAY_BACKEND_URL ?? "").replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -26,10 +27,9 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     ?? Date.now().toString(36) + "." + Math.random().toString(36).slice(2);
   const isForm = options.body instanceof FormData;
   if (options.body && !isForm) headers["Content-Type"] = "application/json";
-  const base = typeof window === "undefined" ? (process.env.RELAY_BACKEND_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "") : "";
   let response: Response;
   try {
-    response = await fetch(base + "/api/v1" + path, { headers, method: options.body || options.write ? "POST" : "GET",
+    response = await fetch(BACKEND_URL + "/api/v1" + path, { headers, method: options.body || options.write ? "POST" : "GET",
       body: isForm ? options.body as FormData : options.body ? JSON.stringify(options.body) : undefined, cache: "no-store" });
   } catch {
     throw new ApiError(0, "NETWORK_ERROR", "无法连接后端服务");
@@ -52,7 +52,8 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
 
 export async function fileFor(path: string) {
   const token = storedToken();
-  const response = await fetch(path, { headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store" });
+  const url = /^https?:\/\//.test(path) ? path : BACKEND_URL + path;
+  const response = await fetch(url, { headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store" });
   if (!response.ok) return "";
   return URL.createObjectURL(await response.blob());
 }
