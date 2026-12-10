@@ -38,6 +38,7 @@ import {
   type ServiceMode,
 } from "@/lib/service-modes";
 import { MPolicySheet } from "./policy-sheet";
+import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 
 /* ============================================================
    手机端首页 —— 微信小程序风格（人大红）
@@ -99,6 +100,7 @@ export default function MobileHome() {
 
   return (
     <>
+      <PwaInstallPrompt />
       {/* ============ 品牌封面（人大红） ============ */}
       <header className="m-hero">
         <div className="mx-auto max-w-[520px] px-4 pt-3">
