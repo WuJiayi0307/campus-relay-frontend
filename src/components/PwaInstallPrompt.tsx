@@ -36,7 +36,9 @@ export function PwaInstallPrompt() {
   const [installEvent, setInstallEvent] =
     useState<InstallPromptEvent | null>(null);
   const [visible, setVisible] = useState(false);
-  const [platform, setPlatform] = useState<"ios" | "wechat" | "other">("other");
+  const [platform, setPlatform] = useState<
+    "ios" | "wechat" | "android" | "other"
+  >("other");
 
   useEffect(() => {
     if (isStandalone()) return;
@@ -48,9 +50,11 @@ export function PwaInstallPrompt() {
       ? "wechat"
       : /iPad|iPhone|iPod/i.test(ua)
         ? "ios"
-        : "other";
+        : /Android/i.test(ua)
+          ? "android"
+          : "other";
     setPlatform(nextPlatform);
-    if (nextPlatform === "ios" || nextPlatform === "wechat") setVisible(true);
+    if (nextPlatform !== "other") setVisible(true);
 
     const onBeforeInstall = (rawEvent: Event) => {
       rawEvent.preventDefault();
@@ -104,9 +108,11 @@ export function PwaInstallPrompt() {
               ? "当前在微信内，请点右上角菜单，选择“在浏览器打开”后再安装。"
               : platform === "ios"
                 ? "请用 Safari 打开：点底部“分享”，再选“添加到主屏幕”。"
-                : "安装后可像 App 一样从桌面直接打开，网站更新会自动生效。"}
+                : installEvent
+                  ? "安装后可像 App 一样从桌面直接打开，网站更新会自动生效。"
+                  : "请从浏览器右上角菜单选择“安装应用”或“添加到主屏幕”。"}
           </div>
-          {platform === "other" && installEvent && (
+          {platform !== "ios" && platform !== "wechat" && installEvent && (
             <button
               type="button"
               onClick={() => void install()}
