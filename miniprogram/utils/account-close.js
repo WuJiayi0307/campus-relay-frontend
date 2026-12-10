@@ -24,7 +24,7 @@ const api = require("./api");
  */
 function checkCloseAccount(studentId) {
     const account = require("./store").readState().account;
-    return account?.student_id === studentId && account.close_state
+    return (account === null || account === void 0 ? void 0 : account.student_id) === studentId && account.close_state
         ? account.close_state
         : { canClose: true, blockers: [], runningTasks: 0, pendingAppeals: 0 };
 }
@@ -34,14 +34,17 @@ function checkCloseAccount(studentId) {
  * 保留：已完成委托、接单记录、信誉流水（按保存期限由服务端处理）。
  */
 async function closeAccount(studentId) {
-    if (!studentId) return { ok: false, error: "未登录" };
+    if (!studentId)
+        return { ok: false, error: "未登录" };
     try {
         await api.post("/me/close", {});
         clearSession();
         return { ok: true };
-    } catch (error) { return { ok: false, error: error.message }; }
+    }
+    catch (error) {
+        return { ok: false, error: error.message };
+    }
 }
-
 module.exports = {
     checkCloseAccount,
     closeAccount,

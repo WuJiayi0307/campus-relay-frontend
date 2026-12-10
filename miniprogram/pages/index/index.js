@@ -94,7 +94,8 @@ Page({
         const all = store.listTasks();
         /* 按分类筛选 */
         const filtered = all.filter((t) => {
-            if (!view.canAcceptTask(t, store.acceptanceOf(t.id))) return false;
+            if (!view.canAcceptTask(t, store.acceptanceOf(t.id)))
+                return false;
             if (this.data.category === "全部")
                 return true;
             const names = (t.items || []).join(",");

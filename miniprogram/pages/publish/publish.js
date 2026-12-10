@@ -576,7 +576,8 @@ Page({
     },
     /* ---------- 提交 ---------- */
     async onSubmit() {
-        if (this.data.submitting) return;
+        if (this.data.submitting)
+            return;
         const user = users.currentUser();
         if (!user) {
             wx.navigateTo({ url: "/pages/login/login" });
@@ -593,31 +594,34 @@ Page({
         this.setData({ submitting: true });
         try {
             const task = await store.createTask({
-            title: this.data.title.trim(),
-            category: this.data.items.length ? this.data.items[0].category : this.data.cfg.defaultCategory,
-            reward: this.data.reward,
-            pickupId: this.data.pickupId,
-            pickupDetail: this.data.pickupDetail,
-            deliveryId: this.data.deliveryId,
-            deliveryDetail: this.data.deliveryDetail,
-            availableFrom: this.data.startAt,
-            deadline: this.data.deadline,
-            items: this.data.items.map((i) => ({
-                name: i.name || this.data.cfg.defaultCategory,
-                category: i.category || this.data.cfg.defaultCategory,
-                tags: i.tags || [],
-                desc: i.desc || "",
-                photos: i.photos || [],
-            })),
-            tags: this.data.items.length ? (this.data.items[0].tags || []) : [],
-            publisherId: user.id,
-        });
-        subscribe.requestSubscribe(subscribe.SUBSCRIBE_PRESETS.publish);
-        this.setData({ submitted: true, code: store.codeOf(task.id) });
-        if (task.attachmentFailed) wx.showToast({ title: "委托已发布，部分图片上传失败", icon: "none" });
-        } catch (error) {
+                title: this.data.title.trim(),
+                category: this.data.items.length ? this.data.items[0].category : this.data.cfg.defaultCategory,
+                reward: this.data.reward,
+                pickupId: this.data.pickupId,
+                pickupDetail: this.data.pickupDetail,
+                deliveryId: this.data.deliveryId,
+                deliveryDetail: this.data.deliveryDetail,
+                availableFrom: this.data.startAt,
+                deadline: this.data.deadline,
+                items: this.data.items.map((i) => ({
+                    name: i.name || this.data.cfg.defaultCategory,
+                    category: i.category || this.data.cfg.defaultCategory,
+                    tags: i.tags || [],
+                    desc: i.desc || "",
+                    photos: i.photos || [],
+                })),
+                tags: this.data.items.length ? (this.data.items[0].tags || []) : [],
+                publisherId: user.id,
+            });
+            subscribe.requestSubscribe(subscribe.SUBSCRIBE_PRESETS.publish);
+            this.setData({ submitted: true, code: store.codeOf(task.id) });
+            if (task.attachmentFailed)
+                wx.showToast({ title: "委托已发布，部分图片上传失败", icon: "none" });
+        }
+        catch (error) {
             wx.showToast({ title: error.message || "发布失败", icon: "none" });
-        } finally {
+        }
+        finally {
             this.setData({ submitting: false });
         }
     },

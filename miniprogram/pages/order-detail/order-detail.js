@@ -116,7 +116,8 @@ Page({
         this.refresh();
     },
     async refresh() {
-        if (!this.data.taskId) return;
+        if (!this.data.taskId)
+            return;
         await refreshData(this.data.taskId);
         const task = store.getTask(this.data.taskId);
         if (!task) {

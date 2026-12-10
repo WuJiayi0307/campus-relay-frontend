@@ -9,7 +9,8 @@ function currentApiBase() {
 const API_BASE = currentApiBase();
 const USE_MOCK = false;
 function apiUrl(path) {
-    if (!API_BASE) throw new Error("尚未配置小程序正式环境的 HTTPS 后端地址");
+    if (!API_BASE)
+        throw new Error("尚未配置小程序正式环境的 HTTPS 后端地址");
     return API_BASE + (path.startsWith("/api/v1/") ? path : "/api/v1" + (path.startsWith("/") ? path : "/" + path));
 }
 /* ============================================================

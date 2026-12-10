@@ -168,7 +168,7 @@ function pushNotification(n) {
 /** 某用户的通知（按时间倒序） */
 function listFor(userId) {
     const read = readRead();
-    const local = listAll().map((n) => ({ ...n, read: !!(n.read || read[n.id]) }));
+    const local = listAll().map((n) => (Object.assign(Object.assign({}, n), { read: !!(n.read || read[n.id]) })));
     const remote = require("./store").readState().notifications.filter((n) => isEnabled(n.kind));
     return decorateAll(remote.concat(local).filter((n) => n.userId === userId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
@@ -182,12 +182,14 @@ async function markServerRead(path) {
     try {
         await require("./api").post(path, {});
         await require("./store").refresh();
-    } catch (error) {
+    }
+    catch (error) {
         wx.showToast({ title: error.message || "请求失败", icon: "none" });
     }
 }
 async function markRead(id) {
-    if (id.startsWith("server-")) return markServerRead("/me/notifications/" + id.slice(7) + "/read");
+    if (id.startsWith("server-"))
+        return markServerRead("/me/notifications/" + id.slice(7) + "/read");
     const read = readRead();
     read[id] = nowStamp();
     writeRead(read);
